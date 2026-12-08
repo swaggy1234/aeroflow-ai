@@ -10,8 +10,10 @@ aircraft turnaround takes at the gate, and compares two ways of scheduling groun
 Two tabs:
 
 - **Live Logan map:** real aircraft around Boston Logan, refreshed every 30 seconds by the hosted
-  backend. Landings and takeoffs are inferred from ADS-B, and sampled landings are handed to a
-  simulated 8-gate pier where conventional and AI-assisted crew scheduling run side by side. The
+  backend. Landings and takeoffs are inferred from ADS-B. Each landing gets its own
+  turnaround forecast (10,000 simulated runs), and passenger-airline landings enter a simulated
+  terminal (not Logan's real one) whose gates, crews and equipment you can set, with
+  conventional and AI-assisted crew scheduling run side by side on the same arrivals. The
   hosted copy uses [adsb.fi](https://adsb.fi) open data because OpenSky may block cloud servers.
   The laptop version uses OpenSky.
 - **Monte Carlo and scheduling:** runs entirely in your browser. Move any slider and it re-runs

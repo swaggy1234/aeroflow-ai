@@ -15,6 +15,7 @@ Hungarian step when OR-Tools is installed.
 """
 from __future__ import annotations
 
+import math
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -77,9 +78,18 @@ def delay_weight(spec, cost) -> float:
 
 def expected_tardiness(mu, sigma):
     """E[max(0, X)] for X ~ Normal(mu, sigma): lateness cost under duration uncertainty."""
+    if np.ndim(mu) == 0 and np.ndim(sigma) == 0:
+        # scalar fast path (the optimizer calls this ~10^5 times per run): same formula with math.erf,
+        # about 50x faster than scipy.stats per call
+        sigma = max(float(sigma), 1e-6)
+        z = float(mu) / sigma
+        return mu * 0.5 * (1.0 + math.erf(z / _SQRT2)) + sigma * math.exp(-0.5 * z * z) / _SQRT2PI
     sigma = np.maximum(sigma, 1e-6)
     z = mu / sigma
     return mu * norm.cdf(z) + sigma * norm.pdf(z)
+
+
+_SQRT2, _SQRT2PI = math.sqrt(2.0), math.sqrt(2.0 * math.pi)
 
 
 class FCFSPolicy:

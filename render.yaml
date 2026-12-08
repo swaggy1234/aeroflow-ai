@@ -18,8 +18,10 @@ services:
         value: adsbfi
       - key: POLL_SECONDS
         value: "30"
-      - key: SAMPLE_ONE_IN     # 1 in 4 landings to the 8-gate simulated pier (all would overflow it)
-        value: "4"
+      - key: SIM_REBUILD_S     # re-simulate the terminals at most once a minute (0.1 CPU)
+        value: "60"
+      - key: MAX_SIM_CONFIGS   # default terminal + 2 visitor configurations kept at once
+        value: "3"
       - key: MODEL_CACHE
         value: aeroflow_model.pkl
       - key: KEEPALIVE         # ping own /healthz every 10 min so the free service keeps polling

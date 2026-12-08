@@ -56,6 +56,23 @@ tbody tr{cursor:pointer}
 .tbtn.on{border-color:var(--acc);background:#123a55}
 .counters{display:flex;flex-wrap:wrap;gap:6px 22px;color:var(--mut);font-size:12px;margin-top:6px}
 .counters b{display:block;color:var(--fg);font:600 15px ui-monospace,Menlo,monospace}
+.simwarn{border:1px solid #6b4a1f;background:#2a1d0c;color:#f3d6a8;border-radius:5px;padding:7px 10px;font-size:12px;margin:6px 0 8px}
+.simwarn b{color:#ffd28a}
+.simcfg{border:1px solid var(--line);border-radius:5px;padding:6px 10px;margin:6px 0;background:var(--panel2)}
+.simcfg summary{cursor:pointer;font-weight:600;font-size:13px}
+.cfg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 12px;margin:8px 0;font-size:12px}
+.cfg-grid label{display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--mut)}
+.cfg-grid input{width:58px;background:#0b1830;color:var(--fg);border:1px solid var(--line);border-radius:3px;padding:2px 4px;font:12px ui-monospace,Menlo,monospace}
+.cfg-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12px;margin:6px 0}
+.cfg-row h5{margin:0;font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;width:100%}
+.btn{background:#123a55;color:var(--fg);border:1px solid var(--acc);border-radius:4px;padding:3px 10px;cursor:pointer;font:inherit;font-size:12px}
+.btn.ghost{background:none;border-color:var(--line)}
+#pierWrap{overflow-x:auto}
+.cmp{border-collapse:collapse;font-size:12px;margin-top:8px;min-width:520px}
+.cmp th,.cmp td{padding:3px 10px;border-bottom:1px solid #16273f;text-align:right}
+.cmp th:first-child,.cmp td:first-child{text-align:left;color:var(--mut)}
+.cmp td.better{color:#3ecf8e} .cmp td.worse{color:#ff6b6b}
+#admitT td{padding:2px 6px} #admitT input{margin:0}
 .ta-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
 #tArr td,#tArr th{padding:3px 5px}
 @media (max-width:1000px){.ta-grid{grid-template-columns:1fr}}
@@ -101,7 +118,7 @@ tbody tr{cursor:pointer}
       <span><span class="sw" style="background:#3ecf8e"></span>On the ground at BOS</span>
       <span><span class="sw" style="background:#c084fc"></span>Departing BOS</span>
       <span><span class="sw" style="background:#7c8ea8"></span>Other traffic</span>
-      <span><span class="sw" style="border:2px solid #ff8a5b"></span>Selected for the simulated pier</span>
+      <span><span class="sw" style="border:2px solid #ff8a5b"></span>In your simulated terminal (or enters it on landing)</span>
     </div>
   </div>
 
@@ -119,7 +136,7 @@ tbody tr{cursor:pointer}
     <div class="card">
       <h2>Landings and departures this session</h2>
       <p class="note">Detected when ADS-B switches between airborne and on-ground near Logan (<span class="tag t-inf">INFERRED</span>).</p>
-      <div class="scroll"><table><thead><tr><th>Time</th><th>Event</th><th>Callsign</th><th>Simulated pier</th></tr></thead><tbody id="tEvents"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>Time</th><th>Event</th><th>Callsign</th><th>Simulated terminal</th></tr></thead><tbody id="tEvents"></tbody></table></div>
     </div>
   </div>
 </main>
@@ -138,10 +155,36 @@ tbody tr{cursor:pointer}
 
 <section class="pier">
   <div class="card">
-    <h2>Simulated pier fed by real landings <span class="tag t-sim">SIMULATED</span></h2>
-    <p class="note" id="pierNote">Each real landing has a fixed 1-in-N chance (by aircraft ID) of being handed to this 8-gate simulated pier. From touchdown on, everything here is simulated: taxi-in, gate, scheduled departure (no schedule feed is connected), passengers, bags, task durations and crews.</p>
+    <h2>Simulated terminal fed by real landings <span class="tag t-sim">SIMULATED</span></h2>
+    <div class="simwarn"><b>This is not Logan's real terminal.</b> Gates S1, S2, … are a simulated terminal whose size, crews, equipment and schedules are settings you choose below (the defaults are assumptions). Only the aircraft identities and landing times are real (live ADS-B). Logan's actual gate assignments, staffing and equipment are not available in real time and are not modelled.</div>
+    <details class="simcfg" id="simCfg"><summary>Terminal settings: gates, crews, equipment, schedule <span class="note" id="cfgState"></span></summary>
+      <div class="cfg-row"><h5>Presets</h5>
+        <button type="button" class="btn ghost" data-preset="small">Small: 8 gates, original crews</button>
+        <button type="button" class="btn ghost" data-preset="medium">Medium: 20 gates, 2× crews</button>
+        <button type="button" class="btn ghost" data-preset="default">Large (default): 40 gates, 4× crews</button>
+        <button type="button" class="btn ghost" data-preset="short">Crew shortage: 40 gates, 2× crews</button>
+      </div>
+      <div class="cfg-row"><h5>Terminal</h5></div>
+      <div class="cfg-grid" id="cfgTerm"></div>
+      <div class="cfg-row"><h5>Crews and equipment (units of each)</h5></div>
+      <div class="cfg-grid" id="cfgRes"></div>
+      <div class="cfg-row"><h5>Assumed schedule</h5></div>
+      <div class="cfg-grid" id="cfgSched"></div>
+      <div class="cfg-row"><h5>Which real landings enter</h5>
+        <label><input type="radio" name="adm" value="all"> Every passenger-airline landing (untick any below to leave it out)</label>
+        <label><input type="radio" name="adm" value="selected"> Only aircraft I tick</label>
+        <label><input type="radio" name="adm" value="every_n"> A fixed 1-in-<input type="number" id="cfgN" min="1" max="20" style="width:44px"> sample</label>
+      </div>
+      <div class="cfg-row"><button type="button" class="btn" id="cfgApply">Apply and re-simulate</button><button type="button" class="btn ghost" id="cfgReset">Reset to default</button>
+        <span class="note">Your settings apply only to your browser. Changing them re-runs the same real landings, so before/after is a like-for-like comparison.</span></div>
+    </details>
+    <details class="simcfg" id="admitBox"><summary>Aircraft in the simulation <span class="note" id="admitSum"></span></summary>
+      <p class="note">Passenger-airline flights only: private, cargo, military, police and small-propeller flights are listed but cannot enter (their ground handling is not the turnaround modelled here). Tick approaching aircraft to have them enter when they land. Aircraft that find every gate busy wait in a queue.</p>
+      <div class="scroll" style="max-height:240px"><table id="admitT"><thead><tr><th></th><th>Callsign</th><th>Airline</th><th>Landed</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+    </details>
+    <p class="note" id="pierNote"></p>
     <div class="tabs"><button type="button" class="tbtn on" data-p="ai">4 · Optimizer + ML (AI-assisted)</button><button type="button" class="tbtn" data-p="fcfs">1 · Conventional FCFS</button></div>
-    <div id="pier"></div>
+    <div id="pierWrap"><div id="pier"></div></div>
     <div class="counters" id="counters"></div>
     <div class="legend" style="margin-top:6px">
       <span><span class="sw" style="background:#f2b84b"></span>Task waiting for a crew</span>
@@ -171,7 +214,7 @@ const el = (tag, attrs={}, text) => { const e = document.createElement(tag); for
 
 function planeIcon(a){
   const col = SCOL[a.status] || '#7c8ea8';
-  const ring = a.sampled ? `<circle r="12" fill="none" stroke="${C.sim}" stroke-width="2"/>` : '';
+  const ring = inSim(a) ? `<circle r="12" fill="none" stroke="${C.sim}" stroke-width="2"/>` : '';
   const sel = selected===a.icao24 ? `<circle r="14" fill="none" stroke="#fff" stroke-width="1.5"/>` : '';
   const svg = `<svg viewBox="-15 -15 30 30">${ring}${sel}<g transform="rotate(${a.heading||0})"><path d="M0,-10 L1.6,-5 L1.6,-1 L9,3 L9,4.6 L1.6,2.4 L1.2,7 L3.6,9 L3.6,10 L0,9.2 L-3.6,10 L-3.6,9 L-1.2,7 L-1.6,2.4 L-9,4.6 L-9,3 L-1.6,-1 L-1.6,-5 Z" fill="${col}" stroke="#0a1424" stroke-width=".8"/></g></svg>`;
   return L.divIcon({className:'plane'+(a.stale?' stale':''), html:svg, iconSize:[22,22], iconAnchor:[11,11]});
@@ -217,7 +260,7 @@ function drawTables(){
   if(!gr.length) emptyRow(tG, 4, 'No aircraft reporting on the ground at Logan.');
   const ev = S.events.slice().reverse();
   if(!ev.length) emptyRow(tE, 4, 'None yet. Landings appear here as ADS-B shows touchdown.');
-  ev.forEach(e => row(tE, [[fmtHM.format(new Date(e.t_utc*1000)),'mono'],[e.kind==='landing'?'Landed':'Departed'],[e.callsign||e.icao24,'mono'],[e.kind==='landing'?(e.sampled?'Yes → simulated':'No'):'—']]));
+  ev.forEach(e => row(tE, [[fmtHM.format(new Date(e.t_utc*1000)),'mono'],[e.kind==='landing'?'Landed':'Departed'],[e.callsign||e.icao24,'mono'],[e.kind==='landing'?(!e.commercial?'not eligible':((S.sim.landings||[]).some(l => l.icao24===e.icao24 && Math.abs(l.t_utc-e.t_utc)<60 && l.admitted)?'Yes → simulated':'No')):'—']]));
 }
 
 function drawDetail(){
@@ -242,27 +285,123 @@ function drawDetail(){
   add('Registered in', a.origin_country);
   if(a.typecode) add('Aircraft type', a.typecode + ' (adsb.fi aircraft database)', ['t-live','FEED']);
   else add('Aircraft type', 'not provided by OpenSky', ['t-asm','UNAVAILABLE']);
-  add('Simulated pier', a.sampled ? 'selected if it lands' : 'not selected');
+  const inS = inSim(a);
+  add('Simulated terminal', !a.commercial ? 'cannot enter (not a passenger-airline flight)' : (inS ? 'in your simulation' : 'not in your simulation'));
+  if(a.commercial && S.sim && S.sim.config && S.sim.config.admission !== 'every_n'){
+    const b = el('button',{type:'button',class:'btn',style:'position:static;margin-top:6px;font-size:12px;color:var(--fg)'}, inS ? 'Remove from simulation' : 'Add to simulation');
+    b.addEventListener('click', () => toggleAircraft(a.icao24, !inS)); dl.append(el('dt')); const dd = el('dd'); dd.append(b); dl.append(dd);
+  }
+}
+
+// ---------------------------------------------------------------- simulated terminal settings
+const RES_LABEL = {boarding:'Boarding / deplaning crews', baggage:'Baggage crews', cleaning:'Cleaning crews', catering:'Catering trucks', fuel:'Fuel trucks', inspection:'Mechanics (inspection)', tug:'Pushback tugs'};
+const BASE_RES = {boarding:4, baggage:4, cleaning:3, catering:2, fuel:2, inspection:2, tug:2};
+const scaleRes = m => Object.fromEntries(Object.entries(BASE_RES).map(([k,v]) => [k, Math.max(1, Math.round(v*m))]));
+const PRESETS = {small:{gates:8, wide_gates:2, resources:scaleRes(1)}, medium:{gates:20, wide_gates:3, resources:scaleRes(2)},
+                 default:null, short:{gates:40, wide_gates:6, resources:scaleRes(2)}};
+let simCfg = null, simId = null, simPosting = false, simApplyT = null;
+try { simCfg = JSON.parse(localStorage.getItem('aeroflow_sim') || 'null'); } catch(e) { simCfg = null; }
+function cfgNow(){ return simCfg || (S && S.sim && S.sim.default_config) || null; }
+async function postSim(c){
+  simPosting = true;
+  try {
+    const r = await fetch(API + '/api/sim/config', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(c || {})});
+    const d = await r.json(); simId = d.id; simCfg = c ? d.config : null;
+    if(simCfg) localStorage.setItem('aeroflow_sim', JSON.stringify(simCfg)); else localStorage.removeItem('aeroflow_sim');
+  } catch(e) { /* keep showing the default terminal */ }
+  simPosting = false; poll();
+}
+function numIn(id, label, v, min, max, step){ return `<label for="${id}">${label}<input type="number" id="${id}" value="${v}" min="${min}" max="${max}" step="${step||1}"></label>`; }
+function fillCfgForm(c){
+  if(!c) return;
+  document.getElementById('cfgTerm').innerHTML = numIn('cG','Gates',c.gates,1,60) + numIn('cW','of which wide-body',c.wide_gates,0,60)
+    + numIn('cT','Ramp travel, min per gate apart',c.travel_per_gate,0.05,2,0.05) + numIn('cH','Hours of landings simulated',c.window_h,1,8);
+  document.getElementById('cfgRes').innerHTML = Object.keys(BASE_RES).map(k => numIn('cR_'+k, RES_LABEL[k], c.resources[k], 1, 60)).join('');
+  document.getElementById('cfgSched').innerHTML = numIn('cBn0','Narrow-body turn, min (from)',c.buffer_narrow[0],20,300) + numIn('cBn1','to',c.buffer_narrow[1],20,300)
+    + numIn('cBw0','Wide-body turn, min (from)',c.buffer_wide[0],20,300) + numIn('cBw1','to',c.buffer_wide[1],20,300);
+  document.querySelectorAll('input[name=adm]').forEach(r => r.checked = r.value === c.admission);
+  document.getElementById('cfgN').value = c.every_n;
+}
+function readCfgForm(){
+  const v = id => +document.getElementById(id).value, base = cfgNow() || {};
+  return {...base, gates:v('cG'), wide_gates:v('cW'), travel_per_gate:v('cT'), window_h:v('cH'),
+    resources: Object.fromEntries(Object.keys(BASE_RES).map(k => [k, v('cR_'+k)])),
+    buffer_narrow:[v('cBn0'), v('cBn1')], buffer_wide:[v('cBw0'), v('cBw1')],
+    admission:(document.querySelector('input[name=adm]:checked')||{}).value || 'all', every_n:v('cfgN')};
+}
+document.getElementById('cfgApply').addEventListener('click', () => postSim(readCfgForm()));
+document.getElementById('cfgReset').addEventListener('click', () => { simCfg = null; cfgFilled = false; postSim(null); });
+document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+  const base = (S && S.sim && S.sim.default_config) || {}, p = PRESETS[b.dataset.preset];
+  const keep = cfgNow() || base;
+  const c = p ? {...keep, ...p} : {...base, admission:keep.admission, include:keep.include||[], exclude:keep.exclude||[], every_n:keep.every_n};
+  fillCfgForm(c); postSim(c);
+}));
+let cfgFilled = false;
+function inSim(a){
+  const sim = S && S.sim, c = sim && sim.config; if(!c) return false;
+  if((sim.landings||[]).some(l => l.icao24===a.icao24 && l.admitted)) return true;
+  if(a.status !== 'approach' || !a.commercial) return false;
+  if(c.admission === 'selected') return (c.include||[]).includes(a.icao24);
+  if(c.admission === 'all') return !(c.exclude||[]).includes(a.icao24);
+  return false;                       // 1-in-N: known only once it lands
+}
+function toggleAircraft(icao, on){
+  const c = JSON.parse(JSON.stringify(cfgNow())); if(!c) return;
+  const list = c.admission === 'selected' ? 'include' : 'exclude';
+  const want = c.admission === 'selected' ? on : !on;
+  const set = new Set(c[list] || []); want ? set.add(icao) : set.delete(icao); c[list] = [...set];
+  simCfg = c; clearTimeout(simApplyT); simApplyT = setTimeout(() => postSim(simCfg), 1200);   // batch quick clicks
+  drawAdmit();
+}
+function aircraftTicked(icao){
+  const c = cfgNow(); if(!c) return false;
+  return c.admission === 'selected' ? (c.include||[]).includes(icao) : !(c.exclude||[]).includes(icao);
+}
+function drawAdmit(){
+  const sim = S.sim, tb = document.querySelector('#admitT tbody'); if(!tb || !sim.config) return;
+  const c = cfgNow(), canTick = c.admission !== 'every_n';
+  const rows = [];
+  const appr = S.aircraft.filter(a => a.status==='approach' && a.commercial).sort((a,b) => (a.eta_min??99)-(b.eta_min??99));
+  for(const a of appr) rows.push({icao:a.icao24, cs:a.callsign, al:a.airline, when:'approaching'+(a.eta_min!=null?` · ~${Math.round(a.eta_min)} min`:''), elig:true, status: aircraftTicked(a.icao24) ? 'enters when it lands' : 'left out'});
+  for(const l of (sim.landings||[]).slice().reverse()) rows.push({icao:l.icao24, cs:l.callsign, al:l.airline, when:hm(l.t_utc), elig:l.eligible,
+    status: !l.eligible ? 'cannot enter: '+l.eligibility : (l.admitted ? 'in the simulation' : (aircraftTicked(l.icao24) && canTick ? 'enters at the next re-simulation' : 'left out'))});
+  tb.innerHTML = rows.length ? rows.map(r => `<tr><td>${r.elig && canTick ? `<input type="checkbox" data-icao="${escH(r.icao)}" ${aircraftTicked(r.icao)?'checked':''} aria-label="Include ${escH(r.cs)}">` : ''}</td><td class="mono">${escH(r.cs||r.icao)}</td><td>${escH(r.al||'')}</td><td class="mono">${escH(r.when)}</td><td class="${r.elig?'':'note'}">${escH(r.status)}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="empty">No landings in the simulated window yet.</td></tr>';
+  tb.querySelectorAll('input[type=checkbox]').forEach(x => x.addEventListener('change', () => toggleAircraft(x.dataset.icao, x.checked)));
+  document.getElementById('admitSum').textContent = `· ${sim.landings_admitted} in the simulation · ${sim.landings_eligible} passenger-airline landings in the last ${sim.config.window_h} h · ${sim.landings_total - sim.landings_eligible} not eligible`;
 }
 
 function drawPier(){
   const box = document.getElementById('pier'), cnt = document.getElementById('counters');
   const sim = S.sim;
-  document.getElementById('pierNote').textContent = (
-    `${sim.sample_one_in===1 ? 'Every detected real landing is handed to this 8-gate simulated pier.' : `Each real landing has a fixed 1-in-${sim.sample_one_in||'N'} chance (by aircraft ID) of being handed to this 8-gate simulated pier, so its traffic stays manageable.`} From touchdown on, everything here is simulated: taxi-in, gate, scheduled departure (no schedule feed is connected), passengers, bags, task durations and crews. Sampled landings so far: ${sim.landings_sampled||0}.`);
+  if(!sim || !sim.ready){ box.replaceChildren(el('div',{class:'empty'}, 'The simulated terminal is starting.')); return; }
+  const c = sim.config;
+  if(!cfgFilled || !document.getElementById('cG')){ fillCfgForm(cfgNow()); cfgFilled = true; }
+  if(simCfg && sim.is_default && !simPosting && simId !== sim.config_id) postSim(simCfg);   // server restarted or forgot our settings
+  document.getElementById('cfgState').textContent = sim.is_default ? '· default terminal' : '· your settings';
+  const adm = {all:'every passenger-airline landing', selected:'only the aircraft you ticked', every_n:`a fixed 1-in-${c.every_n} sample of passenger-airline landings`}[c.admission];
+  const lag = sim.built_utc ? Math.round(S.now_utc - sim.built_utc) : null;
+  document.getElementById('pierNote').textContent = `${c.gates} simulated gates (${c.wide_gates} wide-body) · ${Object.values(c.resources).reduce((a,b)=>a+b,0)} crews and vehicles · admits ${adm} from the last ${c.window_h} h. `
+    + `From touchdown on, everything is simulated: taxi-in, gate, scheduled departure (assumed ${c.buffer_narrow[0]}–${c.buffer_narrow[1]} min after reaching the gate; no airline schedule is connected), passengers, bags, task times and crews. `
+    + (sim.pending ? 'Re-simulating with the latest landings or settings…' : (lag!=null ? `Simulation re-run ${lag} s ago (${sim.build_s} s to compute).` : ''));
+  drawAdmit();
   const P = sim.policies && sim.policies[pierPol];
   box.replaceChildren(); cnt.replaceChildren();
-  if(!P){ box.append(el('div',{class:'empty'}, 'Waiting for the first sampled landing. When ADS-B shows a selected aircraft touching down at Logan, its turnaround starts here.')); return; }
-  const W = Math.max(360, box.clientWidth), n = 8, Lm = 76, R = 6, sw = (W-Lm-R)/n, yS = 40, hS = 150, yR = yS+hS+22, rowH = 15, H = yR+RT.length*rowH+12;
+  if(!P){ box.append(el('div',{class:'empty'}, sim.pending ? 'Simulating…' : (c.admission==='selected' ? 'No ticked aircraft has landed yet. Tick aircraft under “Aircraft in the simulation”.' : 'Waiting for the first passenger-airline landing in the window. When ADS-B shows one touching down at Logan, its turnaround starts here.'))); return; }
+  const n = c.gates, nW = c.wide_gates, Lm = 92, R = 6, sw = Math.max(62, (Math.max(360, document.getElementById('pierWrap').clientWidth)-Lm-R)/n), W = Lm + R + sw*n;
+  const yS = 40, hS = 150, yR = yS+hS+22, rowH = 15, H = yR+RT.length*rowH+12;
   const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS,'svg'); svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.setAttribute('width','100%'); svg.setAttribute('role','img'); svg.setAttribute('aria-label','Simulated pier: gates, aircraft, task progress and ground units');
+  const svg = document.createElementNS(NS,'svg'); svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('role','img'); svg.setAttribute('aria-label',`Simulated terminal (not Logan's real gates): ${n} gates, aircraft, task progress and ground units`);
   const add = (tag, at, text) => { const e = document.createElementNS(NS, tag); for(const k in at) e.setAttribute(k, at[k]); if(text!=null) e.textContent = text; svg.append(e); return e; };
   const gx = g => Lm + sw*(g+0.5);
-  const tx = (P.taxiing||[]).map(x => `${x.flight} (gate in ~${Math.max(1, Math.ceil(x.mins_to_block))} min)`);
-  const topLine = [tx.length ? 'Taxiing in: '+tx.join(', ') : '', P.queue.length ? 'Holding for a gate: '+P.queue.join(', ') : ''].filter(Boolean).join('   ·   ') || 'No aircraft taxiing in or holding for a gate';
-  add('text',{x:4,y:12,fill:P.queue.length?C.warn:(tx.length?C.acc:C.mut),'font-size':11}, topLine);
+  const tx = (P.taxiing||[]).slice(0,6).map(x => `${x.flight} (~${Math.max(1, Math.ceil(x.mins_to_block))} min)`);
+  const q = P.queue||[], qn = P.counters.holding;
+  const topLine = [q.length ? `Holding for a gate (${qn}): ` + q.slice(0,8).map(x => `${x.flight} ${Math.round(x.wait_min)} min`).join(', ') + (qn>8?', …':'') : '',
+                   tx.length ? 'Taxiing in: '+tx.join(', ') + ((P.taxiing||[]).length>6?', …':'') : ''].filter(Boolean).join('   ·   ') || 'No aircraft taxiing in or holding for a gate';
+  add('text',{x:4,y:12,fill:q.length?C.warn:(tx.length?C.acc:C.mut),'font-size':11}, topLine);
   add('rect',{x:Lm,y:yS-14,width:W-Lm-R,height:9,rx:2,fill:'#1a2c49'});
-  for(let g=0; g<n; g++){ add('rect',{x:Lm+sw*g+2,y:yS,width:sw-4,height:hS,rx:4,fill:C.panel2,stroke:C.line}); add('text',{x:gx(g),y:yS+12,'text-anchor':'middle',fill:C.mut,'font-size':10}, 'G'+(g+1)+(g<2?' · W':'')); }
+  for(let g=0; g<n; g++){ add('rect',{x:Lm+sw*g+2,y:yS,width:sw-4,height:hS,rx:4,fill:C.panel2,stroke:C.line}); add('text',{x:gx(g),y:yS+12,'text-anchor':'middle',fill:C.mut,'font-size':10}, 'S'+(g+1)+(g<nW?' · W':'')); }
   const FILL = {wait:C.warn, work:C.acc, done:'#2c7a5a'};
   for(const a of P.aircraft){
     const cx = gx(a.gate), col = a.ready ? C.ok : (a.late ? C.bad : C.fg), s = Math.min(a.category==='wide'?24:19, sw*.38);
@@ -284,13 +423,30 @@ function drawPier(){
     add('circle',{cx:x,cy:y,r:4.5,fill:u.mode==='work'?RCOL[u.rtype]:(u.mode==='enroute'?C.bg:'#3a4d6b'),stroke:u.mode==='enroute'?RCOL[u.rtype]:'none','stroke-width':1.6});
   }
   box.append(svg);
-  for(const [key,label] of [['ai','AI-assisted'],['fcfs','Conventional']]){
-    const c = sim.policies[key] && sim.policies[key].counters; if(!c) continue;
-    const span = el('span',{}, label+': departed / on time / tasks waiting / delay so far');
-    span.append(el('b',{}, `${c.departed} / ${c.on_time} / ${c.waiting_tasks} / ${c.delay_so_far_min} min`));
-    cnt.append(span);
+  drawCompare(sim, cnt);
+}
+function drawCompare(sim, cnt){
+  const f = sim.policies.fcfs && sim.policies.fcfs.counters, a = sim.policies.ai && sim.policies.ai.counters;
+  if(!f) return;
+  // [label, key, lower is better?, unit]
+  const M = [['Aircraft in the simulation','admitted',null,''],['Departed','departed',null,''],['Departed on time (≤ 15 min late)','on_time',false,''],
+    ['Holding for a gate now','holding',true,''],['Mean wait for a gate','gate_wait_mean_min',true,' min'],['Mean gate arrival → ready to push','ready_mean_min',true,' min'],
+    ['Past scheduled departure now','late_now',true,''],['Delay so far (all aircraft)','delay_so_far_min',true,' min'],['Tasks waiting for a crew now','waiting_tasks',null,''],
+    ['Crews and vehicles busy now','units_busy',null,'']];
+  const fmtV = (v,u) => v==null ? '—' : v + u;
+  let h = '<table class="cmp"><thead><tr><th>Same real arrivals, same simulated draws</th><th>Conventional (FCFS)</th><th>AI-assisted (optimizer + ML)</th><th>Difference</th></tr></thead><tbody>';
+  for(const [lab,k,lowBetter,u] of M){
+    const fv = f[k], av = a ? a[k] : null; let d = '', cls = '';
+    if(a && fv!=null && av!=null && lowBetter!==null){
+      const diff = Math.round((av - fv)*10)/10;
+      const good = lowBetter ? diff < 0 : diff > 0;
+      d = diff === 0 ? 'same' : (diff>0?'+':'') + diff + u; cls = diff===0 ? '' : (good ? 'better' : 'worse');
+    }
+    h += `<tr><td>${lab}</td><td>${fmtV(fv,u)}${k==='units_busy'?' / '+f.units_total:''}</td><td>${fmtV(av,u)}${k==='units_busy'&&a?' / '+a.units_total:''}</td><td class="${cls}">${d}</td></tr>`;
   }
-  cnt.append(el('span',{}, '* STD is an assumed scheduled departure (simulated), not the airline’s real schedule.'));
+  h += '</tbody></table>';
+  const wrap = el('div'); wrap.innerHTML = h; cnt.append(wrap);
+  cnt.append(el('span',{}, 'Green = the AI-assisted policy is better on that line. Both policies assign gates first come, first served, so when gates are the bottleneck they perform alike; the optimizer only changes how crews and vehicles are dispatched. * STD is an assumed scheduled departure (simulated), not the airline’s real schedule. All values are SIMULATED.'));
 }
 
 function drawStatus(){
@@ -312,7 +468,7 @@ function render(){ if(!S) return; drawStatus(); drawMap(); drawTables(); drawDet
 
 async function poll(){
   try{
-    const r = await fetch(API + '/api/state', {cache:'no-store'});
+    const r = await fetch(API + '/api/state' + (simId ? '?sim=' + encodeURIComponent(simId) : ''), {cache:'no-store'});
     S = await r.json();
     offset = S.now_utc - Date.now()/1000;
     if(!map && S.airport) initMap(S.airport);
@@ -408,7 +564,9 @@ function drawAnalysis(){
 }
 document.getElementById('taTarget').addEventListener('change', () => { loadArrivals(); loadAnalysis(true); });
 
-poll(); setInterval(poll, 3000);
+if(location.hash === '#settings') document.getElementById('simCfg').open = true;
+if(simCfg) postSim(simCfg); else poll();
+setInterval(poll, 3000);
 loadArrivals(); setInterval(loadArrivals, 15000); setInterval(() => loadAnalysis(true), 30000);
 { const q = new URLSearchParams(location.search).get('select'); if(q) selected = q.toLowerCase(); }   // ?select=icao24 opens a panel
 </script>

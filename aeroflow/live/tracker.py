@@ -58,6 +58,28 @@ def _ts(v, now):
     return now if v is None else v
 
 
+CARGO = {"FDX", "UPS", "CKS", "GTI", "ATN", "ABX"}
+
+
+def commercial(callsign: str):
+    """(True, reason) for a scheduled passenger airline flight: an airline ICAO callsign (3 letters + a
+    flight number) from AIRLINES. Cargo, small props, private, military, police, and registrations
+    (N123AB) are not: their turnarounds are not the passenger turnaround the simulation models."""
+    cs = (callsign or "").strip().upper()
+    if not cs:
+        return False, "no callsign"
+    pre = cs[:3]
+    if not (len(cs) > 3 and pre.isalpha() and cs[3].isdigit()):
+        return False, "not an airline callsign (private, military or registration)"
+    if pre in CARGO:
+        return False, "cargo flight"
+    if pre in SMALL_PROP:
+        return False, "small propeller aircraft (passenger turnaround not modelled)"
+    if pre not in AIRLINES:
+        return False, f"operator {pre} not in the airline list"
+    return True, "passenger airline flight"
+
+
 def sampled(icao24: str, one_in: int) -> bool:
     """Deterministic 1-in-N choice of which real arrivals feed the simulated pier."""
     h = int(hashlib.sha256(icao24.encode()).hexdigest()[:8], 16)
@@ -140,7 +162,8 @@ class Tracker:
     def _event(self, kind, t, s, when) -> dict:
         cs = s["callsign"] or t.callsign
         return {"kind": kind, "icao24": t.icao24, "callsign": cs, "airline": AIRLINES.get(cs[:3], ""),
-                "t_utc": when, "sampled": sampled(t.icao24, self.cfg.sample_one_in), "provenance": "inferred"}
+                "t_utc": when, "sampled": sampled(t.icao24, self.cfg.sample_one_in), "provenance": "inferred",
+                "commercial": commercial(cs)[0]}
 
     def aircraft(self, now: float) -> List[dict]:
         out = []
@@ -159,7 +182,7 @@ class Tracker:
                 "eta_min": (round(s["dist_km"] * 1000 / spd / 60, 1) if t.status == "approach" and spd else None),
                 "status": t.status, "age_s": round(age), "stale": age > STALE_S,
                 "origin_country": s["origin_country"], "squawk": s["squawk"], "typecode": s.get("typecode"),
-                "trail": list(t.trail), "sampled": sampled(t.icao24, self.cfg.sample_one_in),
+                "trail": list(t.trail), "sampled": sampled(t.icao24, self.cfg.sample_one_in), "commercial": commercial(cs)[0],
                 "landed_utc": t.landed_at, "departed_utc": t.departed_at,
             })
         return out

@@ -88,7 +88,7 @@ class LiveState:
                 self.arrivals.on_departure(ev["icao24"], ev["t_utc"])
             if ev["kind"] == "landing":
                 try:
-                    self.sim.add_landing(ev)
+                    self.sim.add_landing({**ev, "typecode": (tr.last or {}).get("typecode") if tr else None})
                 except Exception:
                     traceback.print_exc()
         try:
@@ -101,13 +101,38 @@ class LiveState:
             self.poll_once()
             time.sleep(self.feed.interval)
 
-    def snapshot(self) -> dict:
+    def sim_loop(self) -> None:
+        """Re-simulate terminals whose landings or settings changed, outside any web request. At most
+        once every SIM_REBUILD_S seconds (the hosted server has a tenth of a CPU), and every 10 minutes
+        anyway so the time window slides."""
+        every = float(os.environ.get("SIM_REBUILD_S", 15))
+        last_slide = time.time()
+        while True:
+            try:
+                if time.time() - last_slide > 600:
+                    self.sim.mark_all_dirty()
+                    last_slide = time.time()
+                t0 = time.time()
+                self.sim.rebuild_dirty(self.feed.now())
+                spent = time.time() - t0
+            except Exception:
+                traceback.print_exc()
+                spent = 0.0
+            time.sleep(max(every, 2 * spent))       # self-throttle: never more than a third of the CPU
+
+    def snapshot(self, sim_id=None) -> dict:
         with self.lock:
             now = self.feed.now()
-            return {"now_utc": now, "airport": {"code": self.cfg.airport, "lat": self.cfg.airport_lat,
+            out = {"now_utc": now, "airport": {"code": self.cfg.airport, "lat": self.cfg.airport_lat,
                                                "lon": self.cfg.airport_lon, "tz": self.cfg.tz},
                     "status": dict(self.status), "aircraft": self.tracker.aircraft(now),
-                    "events": self.tracker.events[-40:], "sim": self.sim.snapshot(now)}
+                    "events": self.tracker.events[-40:]}
+        try:
+            out["sim"] = self.sim.snapshot(now, sim_id)
+        except Exception:
+            traceback.print_exc()
+            out["sim"] = {"ready": False}
+        return out
 
 
 def make_handler(state: LiveState):
@@ -139,7 +164,9 @@ def make_handler(state: LiveState):
         def do_GET(self):
             path = self.path.split("?", 1)[0]
             if path.startswith("/api/state"):
-                self._send(200, json.dumps(state.snapshot(), default=float).encode(), "application/json")
+                q = parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+                body = state.snapshot(q.get("sim", [None])[0])
+                self._send(200, json.dumps(body, default=float).encode(), "application/json")
             elif path == "/api/observed":
                 self._send(200, json.dumps(observed_or_snapshot(), default=float).encode(), "application/json")
             elif path in ("/api/arrivals", "/api/analysis"):
@@ -170,6 +197,30 @@ def make_handler(state: LiveState):
                 self._file("mc_engine.js", "text/javascript; charset=utf-8")
             else:
                 self._send(404, b"not found", "text/plain")
+
+        def do_OPTIONS(self):                                  # CORS preflight for the POST below
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Max-Age", "86400")
+            self.end_headers()
+
+        def do_POST(self):
+            """Settings of a simulated terminal. Each distinct configuration is its own run, so one
+            visitor's settings never change what another visitor sees."""
+            if self.path.split("?", 1)[0] != "/api/sim/config":
+                return self._send(404, b"not found", "text/plain")
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 20000:
+                return self._send(413, b"too large", "text/plain")
+            try:
+                d = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                return self._send(400, b"bad JSON", "text/plain")
+            cid = state.sim.set_config(d)
+            body = {"id": cid, "config": state.sim.runs[cid]["cfg"] if cid in state.sim.runs else None}
+            self._send(200, json.dumps(body).encode(), "application/json")
     return H
 
 
@@ -215,9 +266,10 @@ def main(argv=None):
             print("No OpenSky credentials found: running ANONYMOUS (400 credits/day, polling every "
                   f"{int(cfg.anon_poll_seconds)} s). Add OPENSKY_CLIENT_ID/SECRET to .env for 30 s updates.")
     print("Training the task-duration model on synthetic data (a few seconds)...")
-    sim = LiveSim(cfg)
+    sim = LiveSim(cfg, commercial_only=not a.demo)
     state = LiveState(cfg, feed, sim)
     threading.Thread(target=state.loop, daemon=True).start()
+    threading.Thread(target=state.sim_loop, daemon=True).start()
     keep_awake()
     srv = ThreadingHTTPServer((cfg.host, cfg.port), make_handler(state))
     print(f"AeroFlow live [{feed.mode}] -> http://{cfg.host}:{cfg.port}   (Ctrl+C to stop)")

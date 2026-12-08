@@ -73,8 +73,8 @@ Replay the recorded days fast (every recorded frame is replayed, so landings mat
     ~/anaconda3/bin/python -m aeroflow.live.server --replay data/recordings --speed 120
 
 `--replay` accepts a file, a folder or a glob such as `"data/recordings/bos_202612*.jsonl"`.
-For a multi-day replay put `SAMPLE_ONE_IN=8` in `.env` (or prefix the command with it):
-with every landing sent, Logan's real traffic overflows the 8-gate pier.
+The live page simulates the last 1–8 hours of landings (a terminal setting), so a multi-day
+replay never builds an endless queue.
 
 Build the history report (real flights, AI vs conventional scheduling), then open
 `reports/history_report.html` in a browser. It is a single file and works offline:
@@ -135,9 +135,16 @@ Task values are placeholder assumptions, and every delay or saving shown is a si
 
 Notes:
 - An ADS-B "on ground" flag means the aircraft is on the airfield, not that it is at a gate.
-- By default only 1 in 8 landings (by aircraft ID, set with SAMPLE_ONE_IN) goes to the 8-gate
-  pier, because Logan's real traffic would overflow eight simulated gates. With anonymous
-  4-minute polling far fewer landings are detected, so SAMPLE_ONE_IN=1 or 2 is reasonable.
+- The simulated terminal is NOT Logan's real terminal. Its gates, crews, equipment, assumed
+  schedule and which landings enter (every passenger-airline landing, only ones you tick, or a
+  1-in-N sample) are settings on the live page ("Terminal settings"; open it directly with
+  `#settings`). Defaults: 40 gates, 4x the original crews, every passenger-airline landing from
+  the last 4 hours. Each browser's settings are its own run; changing them re-simulates the
+  same real landings, so before/after is a like-for-like comparison.
+- Aircraft that find every gate busy wait in a queue (shown with their wait). Both policies
+  assign gates first come, first served, so when gates are the bottleneck they perform alike;
+  the optimizer only changes how crews and vehicles are dispatched.
+- Private, cargo, military, police and small-propeller flights are listed but never enter.
 - No airline schedule is connected, so each simulated aircraft gets an assumed scheduled
   departure; delay figures on the pier are simulated, not real airline delays.
 - OpenSky data is for research and non-commercial use. Map tiles © OpenStreetMap contributors.
