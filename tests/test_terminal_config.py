@@ -123,6 +123,27 @@ class TestScheduleAndMetrics(unittest.TestCase):
         self.assertTrue(any(v for v in c["utilisation"].values()))
 
 
+class TestRecordedDay(unittest.TestCase):
+    def test_real_day_uses_real_departures_as_the_schedule(self):
+        s = LiveSim(LiveConfig(), train=False)
+        if not s.recorded:
+            self.skipTest("no recorded turnarounds on this machine")
+        s.set_origin(T0)
+        cid = s.set_config(LS.scenario_config("normal", "recorded"))
+        s.rebuild_run(cid, T0)
+        run = s.runs[cid]
+        adm = run["admitted"]
+        self.assertEqual(len(adm), len(s.recorded[s.recorded_day(run["cfg"])]))
+        sim = run["sims"]["fcfs"]
+        for a in list(sim.ac.values())[:20]:
+            ev = adm[a.spec.idx]
+            self.assertAlmostEqual(a.spec.sched_out, max(a.spec.arrival + 5, s.minutes(ev["real_pushback_t"])), places=6)
+        c = s.snapshot(T0, cid, at_min=run["t_range"][1])["policies"]["fcfs"]["counters"]
+        self.assertEqual(c["real_compared"], len(adm))
+        self.assertLessEqual(c["out_by_real_time"], c["real_compared"])
+        self.assertIsNotNone(c["real_ground_median_min"])
+
+
 class TestModesAndScenarios(unittest.TestCase):
     def test_demo_is_reproducible_on_any_day(self):
         out = []

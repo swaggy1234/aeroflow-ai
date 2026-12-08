@@ -176,11 +176,12 @@ tbody tr{cursor:pointer}
     <div id="realDelays" class="realbox"></div>
     <div class="simbar">
       <div class="seg" role="group" aria-label="Arrivals"><span class="seglab">Arrivals</span>
-        <button type="button" data-src="live">Live Logan arrivals</button><button type="button" data-src="demo">Demonstration (synthetic, reproducible)</button></div>
+        <button type="button" data-src="live">Live Logan arrivals</button><button type="button" data-src="recorded">A real recorded day</button><button type="button" data-src="demo">Demonstration (synthetic)</button>
+        <select id="recDay" aria-label="Recorded day" style="margin-left:6px;display:none;background:#0b1830;color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:3px 4px;font:inherit;font-size:12px"></select></div>
       <div class="seg" role="group" aria-label="Operating scenario"><span class="seglab">Scenario</span>
         <button type="button" data-scen="normal">Normal</button><button type="button" data-scen="congestion">High congestion</button><button type="button" data-scen="disruption">Resource disruption</button><span class="note" id="scenCustom"></span></div>
       <div class="seg" role="group" aria-label="Simulation speed"><span class="seglab">Simulation speed</span>
-        <button type="button" data-speed="1">1×</button><button type="button" data-speed="10">10×</button><button type="button" data-speed="60">60×</button><button type="button" class="ghost" id="playRestart" title="Start the simulated period again">↺ Restart</button></div>
+        <button type="button" data-speed="1">1×</button><button type="button" data-speed="10">10×</button><button type="button" data-speed="60">60×</button><button type="button" data-speed="300">300×</button><button type="button" class="ghost" id="playRestart" title="Start the simulated period again">↺ Restart</button></div>
     </div>
     <div class="clocks"><span><span class="tag t-sim">SIMULATION CLOCK</span> <b id="simClock">—</b> <span id="simClockNote" class="note"></span></span>
       <span><span class="tag t-live">OBSERVATION CLOCK</span> <b id="obsClock">—</b> <span class="note">real time of the live ADS-B data</span></span></div>
@@ -339,7 +340,7 @@ async function postSim(c){
     const d = await r.json(); simId = d.id; simCfg = d.config;
     localStorage.setItem('aeroflow_sim', JSON.stringify(simCfg));
     cfgFilled = false; PLAY.sim = null;
-    if(simCfg && simCfg.source === 'demo') startPlay(PLAY.speed === 1 ? 60 : PLAY.speed); else if(PLAY.speed !== 1) startPlay(PLAY.speed); else stopPlay();
+    if(simCfg && simCfg.source !== 'live') startPlay(PLAY.speed === 1 ? (simCfg.source === 'recorded' ? 300 : 60) : PLAY.speed); else if(PLAY.speed !== 1) startPlay(PLAY.speed); else stopPlay();
   } catch(e) { /* keep showing what we have */ }
   simPosting = false; poll();
 }
@@ -357,13 +358,13 @@ document.querySelectorAll('[data-src]').forEach(b => b.addEventListener('click',
 document.querySelectorAll('[data-scen]').forEach(b => b.addEventListener('click', () => useScenario(b.dataset.scen)));
 document.querySelectorAll('[data-speed]').forEach(b => b.addEventListener('click', () => {
   const sp = +b.dataset.speed, c = cfgNow()||{};
-  if(sp === 1 && c.source !== 'demo') stopPlay(); else startPlay(sp);
+  if(sp === 1 && c.source === 'live') stopPlay(); else startPlay(sp);
   playTick();
 }));
-document.getElementById('playRestart').addEventListener('click', () => { startPlay(PLAY.speed === 1 && (cfgNow()||{}).source !== 'demo' ? 60 : PLAY.speed); playTick(); });
+document.getElementById('playRestart').addEventListener('click', () => { startPlay(PLAY.speed === 1 && (cfgNow()||{}).source === 'live' ? 60 : PLAY.speed); playTick(); });
 async function playTick(){
   const L = liveSim(); if(!L || !L.t_range || PLAY.busy) return;
-  const demo = L.config.source === 'demo';
+  const demo = L.config.source !== 'live';              // fixed period: demonstration or recorded day
   if(!demo && PLAY.speed === 1 && PLAY.t == null) return;              // following live time
   const now = performance.now();
   if(PLAY.t == null){ PLAY.t = L.t_range[0]; PLAY.wall = now; }
@@ -403,7 +404,7 @@ function readCfgForm(){
 document.getElementById('cfgApply').addEventListener('click', () => postSim(readCfgForm()));
 document.getElementById('cfgReset').addEventListener('click', () => { localStorage.removeItem('aeroflow_sim'); simCfg = null; stopPlay(); postSim(null); });
 function inSim(a){
-  const sim = S && S.sim, c = sim && sim.config; if(!c || c.source === 'demo') return false;
+  const sim = S && S.sim, c = sim && sim.config; if(!c || c.source !== 'live') return false;
   if((sim.landings||[]).some(l => l.icao24===a.icao24 && l.admitted)) return true;
   if(a.status !== 'approach' || !a.commercial) return false;
   if(c.admission === 'selected') return (c.include||[]).includes(a.icao24);
@@ -424,16 +425,16 @@ function aircraftTicked(icao){
 }
 function drawAdmit(){
   const sim = S.sim, tb = document.querySelector('#admitT tbody'); if(!tb || !sim.config) return;
-  const c = cfgNow(), demo = c.source === 'demo', canTick = !demo && c.admission !== 'capacity';
+  const c = cfgNow(), demo = c.source !== 'live', rec = c.source === 'recorded', canTick = !demo && c.admission !== 'capacity';
   const rows = [];
   if(!demo) for(const a of S.aircraft.filter(a => a.status==='approach' && a.commercial).sort((a,b) => (a.eta_min??99)-(b.eta_min??99)))
     rows.push({icao:a.icao24, cs:a.callsign, al:a.airline, when:'approaching'+(a.eta_min!=null?` · ~${Math.round(a.eta_min)} min`:''), elig:true, status: aircraftTicked(a.icao24) ? 'enters when it lands' : 'left out'});
   for(const l of (sim.landings||[]).slice().reverse()) rows.push({icao:l.icao24, cs:l.callsign, al:l.airline, when: demo ? 'sim '+clk(minOf(l.t_utc)) : hm(l.t_utc), elig:l.eligible,
-    status: demo ? 'synthetic demonstration aircraft' : (!l.eligible ? 'cannot enter: '+l.eligibility : (l.admitted ? 'in the simulation' : (aircraftTicked(l.icao24) && canTick ? 'enters at the next re-simulation' : 'left out')))});
+    status: rec ? `real arrival · really on the ground ${l.real_ground_min} min (landing → takeoff, observed)` : demo ? 'synthetic demonstration aircraft' : (!l.eligible ? 'cannot enter: '+l.eligibility : (l.admitted ? 'in the simulation' : (aircraftTicked(l.icao24) && canTick ? 'enters at the next re-simulation' : 'left out')))});
   tb.innerHTML = rows.length ? rows.map(r => `<tr><td>${r.elig && canTick ? `<input type="checkbox" data-icao="${escH(r.icao)}" ${aircraftTicked(r.icao)?'checked':''} aria-label="Include ${escH(r.cs)}">` : ''}</td><td class="mono">${escH(r.cs||r.icao)}</td><td>${escH(r.al||'')}</td><td class="mono">${escH(r.when)}</td><td class="${r.elig?'':'note'}">${escH(r.status)}</td></tr>`).join('')
     : '<tr><td colspan="5" class="empty">No landings in the simulated window yet.</td></tr>';
   tb.querySelectorAll('input[type=checkbox]').forEach(x => x.addEventListener('change', () => toggleAircraft(x.dataset.icao, x.checked)));
-  document.getElementById('admitSum').textContent = demo ? `· ${sim.landings_admitted} synthetic demonstration aircraft (not real flights)`
+  document.getElementById('admitSum').textContent = rec ? `· ${sim.landings_admitted} real arrivals recorded at Logan on ${sim.recorded_day}` : demo ? `· ${sim.landings_admitted} synthetic demonstration aircraft (not real flights)`
     : `· ${sim.landings_admitted} in the simulation · ${sim.landings_eligible} passenger-airline landings in the last ${sim.config.window_h} h · ${sim.landings_total - sim.landings_eligible} not eligible`;
 }
 const minOf = e => S && S.sim ? (e - S.now_utc)/60 + S.sim.live_t_min : 0;
@@ -443,7 +444,8 @@ function drawPier(){
   const sim = curSim(), L = liveSim();
   if(!sim || !sim.ready){ box.replaceChildren(el('div',{class:'empty'}, 'The simulated terminal is starting.')); return; }
   if(!sim.config || !sim.t_range){ box.replaceChildren(el('div',{class:'empty'}, 'The backend is still running an older version of the simulated terminal; it will appear here once the server is updated. Live aircraft above are unaffected.')); return; }
-  const c = sim.config, demo = c.source === 'demo';
+  const c = sim.config, demo = c.source !== 'live', rec = c.source === 'recorded';
+  drawRecDay(sim);
   if(!cfgFilled || !document.getElementById('cG')){ fillCfgForm(c); cfgFilled = true; }
   if(simCfg && L.is_default && !simPosting && simId !== L.config_id && JSON.stringify(simCfg) !== JSON.stringify(L.config)) postSim(simCfg);   // server restarted or forgot our settings
   markSeg();
@@ -451,7 +453,7 @@ function drawPier(){
   // clocks
   const playing = PLAY.t != null && PLAY.sim;
   document.getElementById('simClock').textContent = clk(sim.t_min);
-  document.getElementById('simClockNote').textContent = demo ? `demonstration day · ${PLAY.speed}× · not real time` + (playing && sim.t_min >= sim.t_range[1]-0.01 ? ' · finished' : '')
+  document.getElementById('simClockNote').textContent = demo ? `${rec ? 'replaying the real arrivals of ' + sim.recorded_day : 'demonstration day'} · ${PLAY.speed}× · not real time` + (playing && sim.t_min >= sim.t_range[1]-0.01 ? ' · finished' : '')
     : (playing ? `replaying the last ${c.window_h} h at ${PLAY.speed}× · not real time` : 'following real time (1×)');
   document.getElementById('obsClock').textContent = fmt.format(new Date(S.now_utc*1000));
   const tr = sim.t_range || [0,1], frac = Math.max(0, Math.min(1, (sim.t_min - tr[0]) / Math.max(1, (demo ? tr[1] : sim.live_t_min) - tr[0])));
@@ -460,11 +462,11 @@ function drawPier(){
   const sc = (L.scenarios||{})[c.scenario];
   const sp = sim.sampling || {}, cap = sp.sustainable || {};
   const capTxt = cap.per_hour ? `This terminal sustains about ${cap.per_hour} arrivals/h (limited by ${cap.binding === 'gates' ? 'gates' : RES_LABEL[cap.binding]||cap.binding}).` : '';
-  const rateTxt = sp.arrivals_per_hour!=null ? ` Arrivals: ${sp.arrivals_per_hour}/h${demo?' (synthetic)':' observed'}.` : '';
+  const rateTxt = sp.arrivals_per_hour!=null ? ` Arrivals: ${sp.arrivals_per_hour}/h${rec?' (real, recorded)':(demo?' (synthetic)':' observed')}.` : '';
   const sampTxt = c.admission === 'capacity' ? ` Capacity-adjusted sample: 1 in ${sp.one_in} admitted.` : (c.admission === 'selected' ? ' Only ticked aircraft are admitted.' : '');
   document.getElementById('capNote').textContent = cap.per_hour ? `(now 1 in ${c.admission==='capacity'?sp.one_in:Math.max(1,Math.ceil((sp.arrivals_per_hour||0)/cap.per_hour))}: ${cap.per_hour}/h sustainable vs ${sp.arrivals_per_hour ?? '?'}/h arriving)` : '';
   const lag = L.built_utc ? Math.round(S.now_utc - L.built_utc) : null;
-  document.getElementById('scenNote').textContent = (sc ? sc.note + ' ' : 'Custom settings. ') + `${c.gates} gates (${c.wide_gates} wide-body), ${Object.values(c.resources).reduce((a,b)=>a+b,0)} crews and vehicles. ` + capTxt + rateTxt + sampTxt
+  document.getElementById('scenNote').textContent = (rec ? `Real arrivals: the ${sim.landings_admitted} aircraft ADS-B saw land and take off again at Logan on ${sim.recorded_day}. Each one's scheduled departure is the time it really pushed back (its observed takeoff minus an assumed 15 min taxi-out), so “late” means later than it really left. The real crews' work is not observable; both methods below are simulated crews working those real arrivals. ` : '') + (sc ? sc.note + ' ' : 'Custom settings. ') + `${c.gates} gates (${c.wide_gates} wide-body), ${Object.values(c.resources).reduce((a,b)=>a+b,0)} crews and vehicles. ` + capTxt + rateTxt + sampTxt
     + (L.pending ? ' Re-simulating…' : (!demo && lag!=null ? ` Re-simulated ${lag} s ago with the latest landings.` : ''));
   drawAdmit();
   box.replaceChildren(); cnt.replaceChildren(); document.getElementById('explain').replaceChildren();
@@ -512,6 +514,18 @@ function drawPier(){
   box.append(svg);
   drawActive(F, A);
 }
+function drawRecDay(sim){
+  const sel = document.getElementById('recDay'), c = sim.config, days = sim.recorded_days || {};
+  sel.style.display = c.source === 'recorded' ? '' : 'none';
+  const keys = Object.keys(days);
+  const btn = document.querySelector('[data-src="recorded"]'); if(btn) btn.disabled = !keys.length, btn.title = keys.length ? '' : 'No recorded days on this server';
+  if(sel.dataset.n !== String(keys.length)){
+    sel.innerHTML = keys.map(k => `<option value="${k}">${new Date(k+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})} · ${days[k]} real turnarounds</option>`).join('');
+    sel.dataset.n = String(keys.length);
+  }
+  if(sim.recorded_day) sel.value = sim.recorded_day;
+}
+document.getElementById('recDay').addEventListener('change', e => { const c = {...(cfgNow()||{}), recorded_day: e.target.value}; postSim(c); });
 function drawActive(F, A){
   const t = document.getElementById('activeT'); if(!t) return;
   if(!F){ t.innerHTML = '<tr><td class="empty">No aircraft at the gates.</td></tr>'; return; }
@@ -532,6 +546,10 @@ function drawExplain(sim, f, a){
   if(f.holding > 0 && a && a.holding > 0) P.push(`<b>Gates are a bottleneck.</b> ${f.holding} aircraft are waiting for a gate under conventional scheduling and ${a.holding} under AI-assisted. Both methods hand out gates first come, first served, so crew scheduling can only shorten this a little, by freeing gates sooner.`);
   else if(top && top[1] > 0.8) P.push(`<b>${RES_LABEL[top[0]]||top[0]} are the busiest resource</b> (${Math.round(100*top[1])}% of their available time spent driving or working). This is where dispatch decisions matter most.`);
   else P.push('The terminal has spare gates and crews right now, so neither method has much to fix.');
+  if(sim.config.source === 'recorded' && f.real_compared){
+    const miss = f.real_compared - f.out_by_real_time;
+    P.push(`<b>Against what really happened:</b> ${f.real_compared} of these real aircraft had taken off by now. Simulated conventional crews had ${f.out_by_real_time} of them ready by the time they really left${a ? `, AI-assisted crews ${a.out_by_real_time}` : ''}. The ${miss} misses are mostly quick real turns: the simulated task times are slower than these crews really were, so the simulation is on the pessimistic side. This compares two simulated methods on real arrivals; it does not show that AI would have beaten the real crews.`);
+  }
   if(sim.disruptions && sim.disruptions.length){ const d = sim.disruptions[0]; P.push(`<b>Disruption:</b> ${sim.disruptions.map(x => x.count+' '+x.rtype).join(', ')} out of service from ${clk(d.start)} to ${clk(d.end)} (simulation clock)${sim.t_min < d.start ? ', not started yet' : (sim.t_min > d.end ? ', now over' : ', in progress')}.`); }
   if(a){
     const dd = f.delay_so_far_min - a.delay_so_far_min, rel = f.delay_so_far_min ? dd / f.delay_so_far_min : 0;
@@ -557,11 +575,16 @@ function drawCompare(sim, cnt){
   const G = [
     ['Gates', [['Aircraft arrived so far', c => c.arrived, null, ''], ['Holding for a gate now', c => c.holding, true, ''], ['Mean gate waiting time', c => c.gate_wait_mean_min, true, ' min']]],
     ['Turnaround', [['Mean active turnaround (gate arrival → ready)', c => c.active_turn_mean_min, true, ' min'], ['Ground tasks completed', c => c.tasks_done, null, '']]],
-    ['Schedule', [['Mean schedule buffer (assumed: arrival → scheduled departure)', c => c.buffer_mean_min, null, ' min'], ['Mean readiness margin (scheduled departure − ready; + = early)', c => c.ready_margin_mean_min, false, ' min']]],
+    ['Schedule', [[sim.config.source === 'recorded' ? 'Mean schedule buffer (arrival → when it really pushed back)' : 'Mean schedule buffer (assumed: arrival → scheduled departure)', c => c.buffer_mean_min, null, ' min'], ['Mean readiness margin (scheduled departure − ready; + = early)', c => c.ready_margin_mean_min, false, ' min']]],
     ['Departures', [['Departed', c => c.departed, null, ''], ['On time (≤ 15 min after scheduled departure)', c => c.on_time, false, ''], ['Mean departure delay of departed aircraft', c => c.dep_delay_mean_min, true, ' min'], ['Past scheduled departure now', c => c.late_now, true, ''], ['Total delay minutes so far (incl. aircraft still on the ground)', c => c.delay_so_far_min, true, ' min']]],
     ['Resources', [['Mean wait for a crew (task ready → crew assigned)', c => c.resource_wait_mean_min, null, ' min'], ['Tasks waiting for a crew now', c => c.waiting_tasks, null, ''],
       [`Utilisation of the busiest type${top ? ' ('+top[0]+')' : ''}`, c => top ? pct((c.utilisation||{})[top[0]]) : null, null, '%'], ['Crews and vehicles busy now', c => c.units_busy, null, '']]],
   ];
+  if(sim.config.source === 'recorded') G.unshift(['What actually happened (real ADS-B) vs the simulation', [
+      ['Aircraft that had really taken off by now', c => c.real_compared, null, ''],
+      ['Ready to push by the time it really left', c => c.out_by_real_time, false, ''],
+      ['Median landing → takeoff, REAL (observed)', c => c.real_ground_median_min, null, ' min'],
+      ['Median landing → takeoff, simulated (incl. assumed 6 min taxi-in, 15 min taxi-out)', c => c.sim_ground_median_min, true, ' min']]]);
   const fmtV = (v,u) => v==null ? '—' : v + u;
   let h = `<table class="cmp"><thead><tr><th>Same arrivals, same random task times</th><th>Conventional</th><th>AI-assisted</th><th>Difference (AI − conventional)</th></tr></thead><tbody>`;
   for(const [g, rows] of G){
@@ -712,12 +735,17 @@ function launchDemo(){                       // Class demo tab / #demo link: syn
   document.getElementById('tabDemo').classList.add('on'); document.getElementById('tabLive').classList.remove('on');
   setTimeout(() => document.getElementById('terminal').scrollIntoView({behavior:'smooth', block:'start'}), 300);
 }
-window.addEventListener('hashchange', () => { if(location.hash === '#demo') launchDemo(); });
+function launchRealDay(){                    // #realday link: replay a real recorded day at 300x
+  PLAY.speed = 300; postSim({use_scenario:'normal', source:'recorded'});
+  setTimeout(() => document.getElementById('terminal').scrollIntoView({behavior:'smooth', block:'start'}), 300);
+}
+window.addEventListener('hashchange', () => { if(location.hash === '#demo') launchDemo(); if(location.hash === '#realday') launchRealDay(); });
 document.getElementById('tabLive').addEventListener('click', e => {
   if(location.pathname.endsWith('/') || location.pathname.endsWith('index.html')){ e.preventDefault(); history.replaceState(null,'',location.pathname); if((cfgNow()||{}).source === 'demo'){ stopPlay(); useScenario('normal','live'); }
     document.getElementById('tabLive').classList.add('on'); document.getElementById('tabDemo').classList.remove('on'); window.scrollTo({top:0, behavior:'smooth'}); }
 });
 if(location.hash === '#demo') launchDemo();
+else if(location.hash === '#realday') launchRealDay();
 else if(simCfg) postSim(simCfg); else poll();
 setInterval(poll, 3000);
 loadArrivals(); setInterval(loadArrivals, 15000); setInterval(() => loadAnalysis(true), 30000);

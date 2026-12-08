@@ -139,6 +139,11 @@ Notes:
   Scenario (Normal, High congestion, Resource disruption) and Simulation speed (1x, 10x, 60x).
   The simulation clock is shown separately from the observation clock of the live data. For a
   class demo open the page with `#demo`: the demonstration plays its 3-hour period at 60x.
+- Arrivals can also be "A real recorded day": the real arrivals from the ADS-B recordings for one
+  day (`#realday` opens it at 300x). Each aircraft's scheduled departure is the time it really
+  pushed back (observed takeoff minus an assumed 15 min taxi-out), and the page shows the real
+  landing-to-takeoff times next to the simulated ones. The real crews' work is not observable, so
+  this compares two simulated methods on real arrivals; it never claims to beat the real crews.
 - Scenarios are sized from the capacity formula in `aeroflow/live/livesim.py` (typical demand
   30 arrivals/h): Normal = 115% of demand, High congestion = 70% (the demonstration instead keeps
   the normal terminal and raises arrivals to 45/h), Resource disruption = normal terminal with half

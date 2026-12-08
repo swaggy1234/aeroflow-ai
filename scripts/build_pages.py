@@ -29,6 +29,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--api", help="URL of the hosted backend (remembered in scripts/pages_api_url.txt)")
     ap.add_argument("--keep-snapshot", action="store_true", help="do not refresh docs/observed.json")
+    ap.add_argument("--keep-snapshot-flights", action="store_true", help="do not refresh docs/recorded_flights.json")
     a = ap.parse_args(argv)
     api = a.api
     if api:
@@ -57,6 +58,18 @@ def main(argv=None):
         d["snapshot_local"] = datetime.now(ZoneInfo("America/New_York")).strftime("%b %d, %Y %H:%M %Z")
         with open(snap, "w", encoding="utf-8") as f:
             json.dump(d, f, default=float)
+    # real recorded turnarounds for the "real recorded day" replay: callsign, aircraft address and the
+    # inferred landing / takeoff times only (no positions, no raw frames)
+    hist = os.path.join(ROOT, "reports", "history_results.json")
+    if os.path.exists(hist) and not a.keep_snapshot_flights:
+        with open(hist, encoding="utf-8") as f:
+            fl = json.load(f)["flights"]
+        keep = ("icao24", "callsign", "airline", "landed_utc", "took_off_utc", "real_ground_min")
+        out = {"about": "Real Logan turnarounds inferred from recorded ADS-B (landing and takeoff times). "
+                        "Source: OpenSky Network, non-commercial research use.",
+               "flights": [{k: x[k] for k in keep if k in x} for x in fl]}
+        with open(os.path.join(DOCS, "recorded_flights.json"), "w", encoding="utf-8") as f:
+            json.dump(out, f, default=float)
     open(os.path.join(DOCS, ".nojekyll"), "w").close()
     print(f"Wrote docs/ (backend: {api or 'same origin'})")
 

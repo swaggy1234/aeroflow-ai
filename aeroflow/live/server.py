@@ -240,7 +240,7 @@ def make_handler(state: LiveState):
             except ValueError:
                 return self._send(400, b"bad JSON", "text/plain")
             if isinstance(d, dict) and d.get("use_scenario") in SCENARIOS:
-                src = d.get("source") if d.get("source") in ("live", "demo") else "live"
+                src = d.get("source") if d.get("source") in ("live", "demo", "recorded") else "live"
                 d = scenario_config(d["use_scenario"], src, normalize_config(d.get("base")))
             cid = state.sim.set_config(d)
             body = {"id": cid, "config": state.sim.runs[cid]["cfg"] if cid in state.sim.runs else None}

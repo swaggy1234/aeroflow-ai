@@ -141,7 +141,7 @@ DEFAULT_SIM = {"source": "live", "scenario": "normal", "gates": _NORMAL["gates"]
                "resources": dict(_NORMAL["resources"]),
                "disruption": None, "admission": "all", "every_n": 4, "include": [], "exclude": [],
                "buffer_narrow": [65, 95], "buffer_wide": [110, 150], "window_h": 4, "travel_per_gate": 0.3,
-               "demo_rate": 28, "demo_seed": 1}
+               "demo_rate": 28, "demo_seed": 1, "recorded_day": ""}
 LIMITS = {"gates": (1, 80), "resource": (1, 80), "every_n": (1, 20), "window_h": (1, 8), "buffer": (20, 300),
           "demo_rate": (5, 80)}
 HEX = re.compile(r"^[0-9a-f]{6}$")
@@ -160,7 +160,7 @@ def normalize_config(d: Optional[dict]) -> dict:
     """Validate a user-supplied terminal configuration; unknown keys are dropped, values clamped."""
     d = d if isinstance(d, dict) else {}
     D = DEFAULT_SIM
-    c = {"source": d.get("source") if d.get("source") in ("live", "demo") else D["source"],
+    c = {"source": d.get("source") if d.get("source") in ("live", "demo", "recorded") else D["source"],
          "scenario": d.get("scenario") if d.get("scenario") in (*SCENARIOS, "custom") else D["scenario"]}
     c["gates"] = _clamp(d.get("gates"), *LIMITS["gates"], D["gates"])
     c["wide_gates"] = _clamp(d.get("wide_gates"), 0, c["gates"], min(D["wide_gates"], c["gates"]))
@@ -198,6 +198,8 @@ def normalize_config(d: Optional[dict]) -> dict:
         c["travel_per_gate"] = D["travel_per_gate"]
     c["demo_rate"] = _clamp(d.get("demo_rate"), *LIMITS["demo_rate"], D["demo_rate"])
     c["demo_seed"] = _clamp(d.get("demo_seed"), 1, 999, D["demo_seed"])
+    day = str(d.get("recorded_day") or "")
+    c["recorded_day"] = day if re.match(r"^\d{4}-\d{2}-\d{2}$", day) else ""
     return c
 
 
@@ -208,6 +210,8 @@ def scenario_config(name: str, source: str = "live", base: Optional[dict] = None
     c.update(source=source, scenario=name, disruption=sc["disruption"], demo_rate=sc["demo_rate"])
     if source == "demo":
         c.update(window_h=3, admission="all", include=[], exclude=[])
+    if source == "recorded":
+        c.update(admission="all", include=[], exclude=[])
     keep_normal = source == "demo" and sc.get("demo_keeps_normal_terminal")
     t = SCENARIOS["normal"] if keep_normal else sc
     c.update(gates=t["gates"], wide_gates=t["wide_gates"], resources=dict(t["resources"]))
@@ -229,6 +233,36 @@ def sustainable_rate(c: dict, util: float = TARGET_UTIL) -> dict:
     return {"per_hour": round(util * lim[binding], 1), "binding": binding,
             "limits": {k: round(v, 1) for k, v in lim.items()}, "target_utilisation": util,
             "gate_occupancy_min": round(occ, 1)}
+
+
+RECORDED_TAXI_OUT = 15.0     # assumed minutes from pushback to takeoff, as in the history report
+
+
+def load_recorded(tz) -> Dict[str, List[dict]]:
+    """Real turnarounds from the ADS-B recordings, by local day: reports/history_results.json on the
+    laptop, else the public snapshot docs/recorded_flights.json. Landing and takeoff times are
+    INFERRED from real ADS-B; nothing else about these flights is known."""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    flights = []
+    for path in (os.path.join(root, "reports", "history_results.json"), os.path.join(root, "docs", "recorded_flights.json")):
+        try:
+            with open(path, encoding="utf-8") as f:
+                d = json.load(f)
+            flights = d["flights"]
+            break
+        except (OSError, ValueError, KeyError):
+            continue
+    days: Dict[str, List[dict]] = {}
+    for x in flights:
+        try:
+            day = datetime.fromtimestamp(x["landed_utc"], tz).strftime("%Y-%m-%d")
+            days.setdefault(day, []).append({"icao24": x["icao24"], "callsign": x.get("callsign") or x["icao24"],
+                                             "airline": x.get("airline", ""), "landed_utc": float(x["landed_utc"]),
+                                             "took_off_utc": float(x["took_off_utc"]),
+                                             "real_ground_min": float(x["real_ground_min"])})
+        except (KeyError, TypeError, ValueError):
+            continue
+    return {k: sorted(v, key=lambda e: e["landed_utc"]) for k, v in days.items() if len(v) >= 40}
 
 
 class TerminalScenario(Scenario):
@@ -260,6 +294,7 @@ class LiveSim:
         self.max_runs = max_runs or int(os.environ.get("MAX_SIM_CONFIGS", 4))
         self.runs: "OrderedDict[str, dict]" = OrderedDict()
         self.lock = threading.Lock()
+        self.recorded = load_recorded(self.tz)
         self.pinned = set()
         self.default_id = self.set_config(DEFAULT_SIM)
         self.pinned.add(self.default_id)
@@ -338,6 +373,29 @@ class LiveSim:
             k += 1
         return out
 
+    def recorded_day(self, c: dict) -> Optional[str]:
+        if not self.recorded:
+            return None
+        return c["recorded_day"] if c["recorded_day"] in self.recorded else max(self.recorded, key=lambda k: len(self.recorded[k]))
+
+    def recorded_landings(self, c: dict) -> List[dict]:
+        """A real recorded day replayed on the simulation clock (same time of day). Arrivals and
+        each aircraft's real takeoff are OBSERVED/INFERRED; everything at the terminal is simulated."""
+        day = self.recorded_day(c)
+        if not day:
+            return []
+        d0 = datetime.strptime(day, "%Y-%m-%d").replace(hour=6, tzinfo=self.tz).timestamp()
+        out = []
+        for x in self.recorded[day]:
+            off = x["landed_utc"] - d0
+            out.append({"kind": "landing", "icao24": x["icao24"], "callsign": x["callsign"], "airline": x["airline"],
+                        "t_utc": self.origin + off, "rng_t": off, "eligible": True,
+                        "eligibility": f"real arrival recorded on {day}", "recorded": True,
+                        "real_landed_utc": x["landed_utc"], "real_took_off_utc": x["took_off_utc"],
+                        "real_ground_min": x["real_ground_min"],
+                        "real_pushback_t": self.origin + (x["took_off_utc"] - d0) - RECORDED_TAXI_OUT * 60})
+        return out
+
     def _observed_rate(self, c: dict, now_epoch: float) -> Optional[float]:
         start = max(now_epoch - c["window_h"] * 3600, self.started or now_epoch)
         hours = (now_epoch - start) / 3600
@@ -349,6 +407,10 @@ class LiveSim:
         if c["source"] == "demo":
             pool, start, end = self.demo_landings(c), -1e18, 1e18
             rate = c["demo_rate"]
+        elif c["source"] == "recorded":
+            pool, start, end = self.recorded_landings(c), -1e18, 1e18
+            hrs = (pool[-1]["t_utc"] - pool[0]["t_utc"]) / 3600 if len(pool) > 1 else 0
+            rate = round(len(pool) / hrs, 1) if hrs > 0.5 else None
         else:
             pool, start, end = self.landings, now_epoch - c["window_h"] * 3600, now_epoch
             rate = self._observed_rate(c, now_epoch)
@@ -386,6 +448,10 @@ class LiveSim:
         # Assumed schedule: the departure target is fixed relative to the aircraft's ARRIVAL at the
         # terminal, so time spent waiting for a gate eats into the buffer and shows up as delay.
         buffer = float(r.uniform(lo, hi))
+        if ev.get("real_pushback_t") is not None:
+            # real recorded day: the target is the time this aircraft REALLY pushed back
+            # (observed takeoff - assumed taxi-out), so "late" means later than it really left
+            buffer = max(5.0, self.minutes(ev["real_pushback_t"]) - t_in)
         hour = (6 * 60 + t_in) / 60.0 % 24
         durs = {t: true_duration(t, cat, pax, bags, hour, float(_rng(ev["icao24"], t, int(kt)).lognormal(-0.03, 0.25)))
                 for t in TASKS}
@@ -400,6 +466,11 @@ class LiveSim:
         if c["source"] == "demo":
             t0 = self.minutes(self.origin + 3600)
             return t0, t0 + c["window_h"] * 60 + 150
+        if c["source"] == "recorded":
+            if not adm:
+                return self.minutes(self.origin), self.minutes(self.origin) + 60
+            return (self.minutes(adm[0]["t_utc"]) - 5,
+                    max(self.minutes(e["real_pushback_t"]) for e in adm) + 90)
         return self.minutes(now_epoch - c["window_h"] * 3600), self.minutes(now_epoch)
 
     def _disruptions(self, c: dict, t0: float) -> List[dict]:
@@ -476,7 +547,7 @@ class LiveSim:
         if ts.eligible_t is not None and t >= ts.eligible_t: return "wait"
         return "blocked"
 
-    def _policy_view(self, sim, unit_tasks: dict, t: float, t0: float, dis: List[dict]) -> dict:
+    def _policy_view(self, sim, unit_tasks: dict, t: float, t0: float, dis: List[dict], adm=None) -> dict:
         """Everything as it stands at simulation minute t. Measures are computed over aircraft that
         have arrived by t, so they are meaningful long before anyone departs. Values after t
         (projected ready / pushback) are the simulation's own outcome, labelled as projections."""
@@ -486,6 +557,7 @@ class LiveSim:
         gate_wait, active, margin, buffers, dep_delay = [], [], [], [], []
         tasks_done = tasks_total = 0
         res_wait = {r: [] for r in RTYPES}
+        real_g, sim_g, beat_real = [], [], 0
         for a in sim.ac.values():
             s = a.spec
             if s.arrival > t:
@@ -506,6 +578,13 @@ class LiveSim:
                 if ts.eligible_t is not None and ts.eligible_t <= t:
                     got = ts.assign_t if ts.assign_t is not None and ts.assign_t <= t else t
                     res_wait[TASKS[n].resource].append(got - ts.eligible_t)
+            ev = adm[s.idx] if adm and s.idx < len(adm) else None
+            if ev and ev.get("real_ground_min") is not None and self.minutes(ev["real_pushback_t"]) <= t:
+                real_g.append(ev["real_ground_min"])        # it had really left by now
+                if a.off_block is not None:
+                    sim_g.append(a.off_block + RECORDED_TAXI_OUT - (s.arrival - self.cfg.taxi_in_min))
+                if a.ready_t is not None:
+                    beat_real += int(a.ready_t <= s.sched_out)      # ready by the time it really left
             if a.off_block is not None and a.off_block <= t:
                 departed += 1
                 d = max(0.0, a.off_block - s.sched_out)
@@ -525,7 +604,8 @@ class LiveSim:
             acs.append({"flight": s.flight_id, "gate": a.gate, "category": s.category, "arrival_min": s.arrival,
                         "in_block_min": a.in_block, "sched_out_min": s.sched_out,
                         "ready": ready, "late": t >= s.sched_out, "tasks": st, "done": st.count("done"),
-                        "proj_ready_min": a.ready_t, "proj_off_block_min": a.off_block})
+                        "proj_ready_min": a.ready_t, "proj_off_block_min": a.off_block,
+                        "real": bool(ev and ev.get("real_ground_min") is not None)})
         # utilisation: busy (driving + working) unit-minutes / available unit-minutes since t0
         util, busy_now, units = {}, 0, []
         span = max(1e-6, t - t0)
@@ -572,6 +652,9 @@ class LiveSim:
                              "resource_wait_mean_min": mean(rw_all),
                              "resource_wait_by_type": {r: mean(v) for r, v in res_wait.items()},
                              "utilisation": util, "units_busy": busy_now, "units_total": len(sim.units),
+                             "real_ground_median_min": round(float(np.median(real_g)), 1) if real_g else None,
+                             "sim_ground_median_min": round(float(np.median(sim_g)), 1) if sim_g else None,
+                             "real_compared": len(real_g), "out_by_real_time": beat_real,
                              # kept for older pages
                              "ready_mean_min": mean(active)}}
 
@@ -587,13 +670,15 @@ class LiveSim:
         live_t = self.minutes(now_epoch)
         if at_min is None:
             t = live_t if c["source"] == "live" else t_range[0] + 90
+            t = min(t, t_range[1]) if c["source"] != "live" else t
         else:
-            t = max(t_range[0], min(float(at_min), t_range[1] if c["source"] == "demo" else live_t))
+            t = max(t_range[0], min(float(at_min), t_range[1] if c["source"] != "live" else live_t))
         adm_ids = {(e["icao24"], e["t_utc"]) for e in run["admitted"]}
-        if c["source"] == "demo":
-            recent = [{"icao24": l["icao24"], "callsign": l["callsign"], "airline": "", "t_utc": l["t_utc"],
+        if c["source"] in ("demo", "recorded"):
+            recent = [{"icao24": l["icao24"], "callsign": l["callsign"], "airline": l.get("airline", ""), "t_utc": l["t_utc"],
                        "eligible": True, "eligibility": l["eligibility"], "admitted": (l["icao24"], l["t_utc"]) in adm_ids,
-                       "synthetic": True} for l in run["admitted"]][-200:]
+                       "synthetic": c["source"] == "demo", "real_ground_min": l.get("real_ground_min")}
+                      for l in run["admitted"]][-200:]
         else:
             start = now_epoch - c["window_h"] * 3600
             recent = [{"icao24": l["icao24"], "callsign": l.get("callsign"), "airline": l.get("airline", ""),
@@ -603,7 +688,9 @@ class LiveSim:
         out = {"ready": True, "t_min": t, "live_t_min": live_t, "t_range": list(t_range), "config_id": cid,
                "is_default": cid == self.default_id, "config": c, "default_config": DEFAULT_SIM,
                "scenarios": {k: {"label": v["label"], "note": SCENARIO_NOTES[k]} for k, v in SCENARIOS.items()},
-               "limits": LIMITS, "built_utc": run["built_utc"], "build_s": run["build_s"], "pending": run["dirty"],
+               "limits": LIMITS, "recorded_days": {k: len(v) for k, v in sorted(self.recorded.items())},
+               "recorded_day": self.recorded_day(c) if c["source"] == "recorded" else None,
+               "built_utc": run["built_utc"], "build_s": run["build_s"], "pending": run["dirty"],
                "sampling": run["sampling"], "disruptions": run.get("disruptions") or [],
                "landings_admitted": len(run["admitted"]), "landings_eligible": sum(l["eligible"] for l in recent),
                "landings_total": len(recent), "landings": recent, "policies": {}}
@@ -611,5 +698,5 @@ class LiveSim:
             out["sim_lag_s"] = round(now_epoch - run["built_utc"])
         for key, sim in run["sims"].items():
             out["policies"][key] = self._policy_view(sim, run["units"].get(key, {}), t, t_range[0],
-                                                     run.get("disruptions") or [])
+                                                     run.get("disruptions") or [], run["admitted"])
         return out
