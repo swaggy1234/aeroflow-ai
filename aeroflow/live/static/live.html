@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroFlow AI · Live Logan</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--bg:#0a1424;--panel:#0f1c31;--panel2:#13233d;--line:#1f3352;--fg:#dbe6f5;--mut:#8ca2c2;--acc:#4cc3ff;--ok:#3ecf8e;--warn:#f2b84b;--bad:#ff6b6b;--sim:#ff8a5b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+header{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0;font-weight:600}
+.badge{font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;padding:6px 9px;border-radius:4px;border:1px solid}
+.b-live{color:var(--ok);border-color:#1f6b4b;background:#0f2a20}
+.b-cached_replay{color:var(--warn);border-color:#5a4620;background:#2a2112}
+.b-synthetic_demo{color:var(--sim);border-color:#6b3a24;background:#2a1710}
+.status{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--mut);font-size:12px}
+.status b{color:var(--fg);font-weight:600}
+.err{color:var(--bad)}
+.clock{font:600 22px/1 ui-monospace,Menlo,monospace;color:var(--acc)}
+main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:14px;padding:14px 18px}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-width:0;position:relative}
+.card h2{font-size:13.5px;margin:0 0 2px;font-weight:600}
+.note{color:var(--mut);font-size:11.5px;margin:0 0 8px}
+#map{height:520px;border-radius:4px;background:#0b1830}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(195deg) brightness(.85) contrast(.9) saturate(.6)}
+.leaflet-container{background:#0b1830;font:inherit}
+.leaflet-control-attribution{background:rgba(10,20,36,.8)!important;color:var(--mut)!important}
+.leaflet-control-attribution a{color:var(--acc)!important}
+.plane{width:22px;height:22px;display:flex;align-items:center;justify-content:center}
+.plane svg{width:20px;height:20px;overflow:visible}
+.tag{font:600 10px ui-monospace,Menlo,monospace;letter-spacing:.04em;padding:1px 5px;border-radius:3px;border:1px solid;white-space:nowrap}
+.t-live{color:var(--ok);border-color:#1f6b4b}.t-inf{color:var(--warn);border-color:#5a4620}.t-sim{color:var(--sim);border-color:#6b3a24}.t-asm{color:var(--mut);border-color:var(--line)}
+table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+th{color:var(--mut);font-weight:500;text-align:left;border-bottom:1px solid var(--line);padding:4px 6px;white-space:nowrap}
+td{border-bottom:1px solid #16273f;padding:4px 6px;white-space:nowrap}
+tr.sel td{background:#123a55}
+tbody tr{cursor:pointer}
+.num{text-align:right}
+.stale{opacity:.5}
+.side{display:flex;flex-direction:column;gap:14px}
+.scroll{max-height:200px;overflow:auto}
+#detail{position:absolute;right:20px;top:46px;z-index:800;width:260px;background:#0b1830;border:1px solid var(--acc);border-radius:6px;padding:10px 12px;display:none}
+#detail h3{margin:0 0 6px;font-size:14px}
+#detail dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:12px}
+#detail dt{color:var(--mut)}
+#detail dd{margin:0}
+#detail button{position:absolute;right:8px;top:6px;background:none;border:0;color:var(--mut);cursor:pointer;font-size:16px}
+.pier{padding:0 18px 18px}
+.tabs{display:flex;gap:6px;margin:6px 0}
+.tbtn{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer;font:inherit}
+.tbtn.on{border-color:var(--acc);background:#123a55}
+.counters{display:flex;flex-wrap:wrap;gap:6px 22px;color:var(--mut);font-size:12px;margin-top:6px}
+.counters b{display:block;color:var(--fg);font:600 15px ui-monospace,Menlo,monospace}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mut);font-size:11.5px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.empty{color:var(--mut);font-size:12px;padding:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>AeroFlow AI · Live Logan</h1>
+    <div class="status" id="status">Connecting to the local AeroFlow server…</div>
+  </div>
+  <div style="display:flex;gap:16px;align-items:center">
+    <a href="/montecarlo" style="color:var(--fg);text-decoration:none;border:1px solid var(--line);border-radius:4px;padding:4px 10px;background:var(--panel2)">Monte Carlo and scheduling →</a>
+    <span id="mode" class="badge">—</span>
+    <div><div class="clock" id="clock">--:--:--</div><div class="note" style="margin:2px 0 0">Boston local time</div></div>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <h2>Aircraft within ~80 km of Logan</h2>
+    <p class="note">Positions from OpenSky ADS-B (<span class="tag t-live">LIVE</span>). Status labels such as "approach" are inferred from altitude, climb rate and heading (<span class="tag t-inf">INFERRED</span>). Faded = position older than 60 s. Click an aircraft for details.</p>
+    <div id="map"></div>
+    <div id="detail"><button type="button" id="closeDetail" aria-label="Close">×</button><h3 id="dTitle">—</h3><dl id="dBody"></dl></div>
+    <div class="legend" style="margin-top:8px">
+      <span><span class="sw" style="background:#4cc3ff"></span>Approaching BOS</span>
+      <span><span class="sw" style="background:#3ecf8e"></span>On the ground at BOS</span>
+      <span><span class="sw" style="background:#c084fc"></span>Departing BOS</span>
+      <span><span class="sw" style="background:#7c8ea8"></span>Other traffic</span>
+      <span><span class="sw" style="border:2px solid #ff8a5b"></span>Selected for the simulated pier</span>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>Approaching Logan</h2>
+      <p class="note">Rough ETA = straight-line distance ÷ ground speed (inferred, not a provider estimate).</p>
+      <div class="scroll"><table><thead><tr><th>Callsign</th><th>Airline</th><th class="num">Alt (ft)</th><th class="num">Dist (km)</th><th class="num">ETA (min)</th></tr></thead><tbody id="tApproach"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>On the ground at Logan</h2>
+      <p class="note">ADS-B on-ground within 4.5 km of the airfield. This does not mean the aircraft is at a gate.</p>
+      <div class="scroll"><table><thead><tr><th>Callsign</th><th>Airline</th><th class="num">Speed (kt)</th><th class="num">Seen (s ago)</th></tr></thead><tbody id="tGround"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>Landings and departures this session</h2>
+      <p class="note">Detected when ADS-B switches between airborne and on-ground near Logan (<span class="tag t-inf">INFERRED</span>).</p>
+      <div class="scroll"><table><thead><tr><th>Time</th><th>Event</th><th>Callsign</th><th>Simulated pier</th></tr></thead><tbody id="tEvents"></tbody></table></div>
+    </div>
+  </div>
+</main>
+
+<section class="pier">
+  <div class="card">
+    <h2>Simulated pier fed by real landings <span class="tag t-sim">SIMULATED</span></h2>
+    <p class="note" id="pierNote">Each real landing has a fixed 1-in-N chance (by aircraft ID) of being handed to this 8-gate simulated pier. From touchdown on, everything here is simulated: taxi-in, gate, scheduled departure (no schedule feed is connected), passengers, bags, task durations and crews.</p>
+    <div class="tabs"><button type="button" class="tbtn on" data-p="ai">4 · Optimizer + ML (AI-assisted)</button><button type="button" class="tbtn" data-p="fcfs">1 · Conventional FCFS</button></div>
+    <div id="pier"></div>
+    <div class="counters" id="counters"></div>
+    <div class="legend" style="margin-top:6px">
+      <span><span class="sw" style="background:#f2b84b"></span>Task waiting for a crew</span>
+      <span><span class="sw" style="border:1.5px solid #4cc3ff"></span>Crew en route</span>
+      <span><span class="sw" style="background:#4cc3ff"></span>In progress</span>
+      <span><span class="sw" style="background:#2c7a5a"></span>Done</span>
+      <span>Chips: deplane, unload bags, inspect / fuel, clean, cater / load bags, board, push</span>
+    </div>
+  </div>
+</section>
+
+<script>
+const C = {bg:'#0a1424',fg:'#dbe6f5',mut:'#8ca2c2',line:'#1f3352',panel2:'#13233d',acc:'#4cc3ff',ok:'#3ecf8e',warn:'#f2b84b',bad:'#ff6b6b',sim:'#ff8a5b'};
+const SCOL = {approach:'#4cc3ff', ground_airport:'#3ecf8e', departing:'#c084fc'};
+const RT = ['boarding','baggage','cleaning','catering','fuel','inspection','tug'];
+const RCOL = {boarding:'#4cc3ff',baggage:'#a78bfa',cleaning:'#3ecf8e',catering:'#f2b84b',fuel:'#ff8a5b',inspection:'#e879f9',tug:'#94a3b8'};
+const MODES = {live:'Live · OpenSky', cached_replay:'Cached replay · not live', synthetic_demo:'Synthetic demo · not real aircraft'};
+let S = null, selected = null, pierPol = 'ai', map = null, markers = {}, aptMarker = null, offset = 0;
+
+const tz = 'America/New_York';
+const fmt = new Intl.DateTimeFormat('en-US', {timeZone: tz, hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
+const fmtHM = new Intl.DateTimeFormat('en-US', {timeZone: tz, hour:'2-digit', minute:'2-digit', hour12:false});
+const clk = m => { if(m==null||!isFinite(m)) return '—'; let t = Math.round(360+m); t = ((t%1440)+1440)%1440; return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'); };
+const el = (tag, attrs={}, text) => { const e = document.createElement(tag); for(const k in attrs) e.setAttribute(k, attrs[k]); if(text!=null) e.textContent = text; return e; };
+
+function planeIcon(a){
+  const col = SCOL[a.status] || '#7c8ea8';
+  const ring = a.sampled ? `<circle r="12" fill="none" stroke="${C.sim}" stroke-width="2"/>` : '';
+  const sel = selected===a.icao24 ? `<circle r="14" fill="none" stroke="#fff" stroke-width="1.5"/>` : '';
+  const svg = `<svg viewBox="-15 -15 30 30">${ring}${sel}<g transform="rotate(${a.heading||0})"><path d="M0,-10 L1.6,-5 L1.6,-1 L9,3 L9,4.6 L1.6,2.4 L1.2,7 L3.6,9 L3.6,10 L0,9.2 L-3.6,10 L-3.6,9 L-1.2,7 L-1.6,2.4 L-9,4.6 L-9,3 L-1.6,-1 L-1.6,-5 Z" fill="${col}" stroke="#0a1424" stroke-width=".8"/></g></svg>`;
+  return L.divIcon({className:'plane'+(a.stale?' stale':''), html:svg, iconSize:[22,22], iconAnchor:[11,11]});
+}
+
+function initMap(apt){
+  if(typeof L === 'undefined'){ document.getElementById('map').textContent = 'Map library could not load (no internet for the map tiles). Aircraft lists still update.'; return; }
+  map = L.map('map', {zoomControl:true, attributionControl:true}).setView([apt.lat, apt.lon], 9);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:14, attribution:'© OpenStreetMap contributors · aircraft data © OpenSky Network'}).addTo(map);
+  aptMarker = L.circleMarker([apt.lat, apt.lon], {radius:6, color:'#fff', weight:2, fillColor:C.acc, fillOpacity:1}).addTo(map).bindTooltip('BOS · Boston Logan');
+  for(const km of [10, 25, 50]) L.circle([apt.lat, apt.lon], {radius:km*1000, color:'#2b4266', weight:1, fill:false, dashArray:'4 4'}).addTo(map);
+}
+
+function drawMap(){
+  if(!map) return;
+  const seen = new Set();
+  for(const a of S.aircraft){
+    seen.add(a.icao24);
+    let m = markers[a.icao24];
+    if(!m){ m = markers[a.icao24] = L.marker([a.lat, a.lon], {icon: planeIcon(a)}).addTo(map); m.on('click', () => { selected = a.icao24; render(); }); }
+    else { m.setLatLng([a.lat, a.lon]); m.setIcon(planeIcon(a)); }
+    m.bindTooltip((a.callsign||a.icao24) + (a.alt_ft!=null ? ' · '+a.alt_ft.toLocaleString()+' ft' : ''), {direction:'top', offset:[0,-8]});
+  }
+  for(const k of Object.keys(markers)) if(!seen.has(k)){ map.removeLayer(markers[k]); delete markers[k]; }
+}
+
+function row(tbody, cells, a){
+  const tr = el('tr'); if(a && selected===a.icao24) tr.className = 'sel'; if(a && a.stale) tr.classList.add('stale');
+  for(const [v,cls] of cells){ const td = el('td', cls?{class:cls}:{}, v==null?'—':String(v)); tr.append(td); }
+  if(a) tr.addEventListener('click', () => { selected = a.icao24; if(map) map.panTo([a.lat, a.lon]); render(); });
+  tbody.append(tr);
+}
+
+function drawTables(){
+  const ap = S.aircraft.filter(a => a.status==='approach').sort((a,b) => a.dist_km-b.dist_km);
+  const gr = S.aircraft.filter(a => a.status==='ground_airport').sort((a,b) => (a.callsign||'').localeCompare(b.callsign||''));
+  const tA = document.getElementById('tApproach'), tG = document.getElementById('tGround'), tE = document.getElementById('tEvents');
+  tA.replaceChildren(); tG.replaceChildren(); tE.replaceChildren();
+  ap.forEach(a => row(tA, [[a.callsign||a.icao24,'mono'],[a.airline],[a.alt_ft!=null?a.alt_ft.toLocaleString():null,'num'],[a.dist_km,'num'],[a.eta_min,'num']], a));
+  gr.forEach(a => row(tG, [[a.callsign||a.icao24,'mono'],[a.airline],[a.speed_kt,'num'],[a.age_s,'num']], a));
+  const emptyRow = (tb, n, msg) => { const tr = el('tr'); tr.append(el('td',{colspan:n,class:'empty'},msg)); tb.append(tr); };
+  if(!ap.length) emptyRow(tA, 5, 'No aircraft currently classified as approaching.');
+  if(!gr.length) emptyRow(tG, 4, 'No aircraft reporting on the ground at Logan.');
+  const ev = S.events.slice().reverse();
+  if(!ev.length) emptyRow(tE, 4, 'None yet. Landings appear here as ADS-B shows touchdown.');
+  ev.forEach(e => row(tE, [[fmtHM.format(new Date(e.t_utc*1000)),'mono'],[e.kind==='landing'?'Landed':'Departed'],[e.callsign||e.icao24,'mono'],[e.kind==='landing'?(e.sampled?'Yes → simulated':'No'):'—']]));
+}
+
+function drawDetail(){
+  const box = document.getElementById('detail');
+  const a = selected && S.aircraft.find(x => x.icao24===selected);
+  if(!a){ box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  document.getElementById('dTitle').textContent = (a.callsign||'(no callsign)') + (a.airline ? ' · '+a.airline : '');
+  const dl = document.getElementById('dBody'); dl.replaceChildren();
+  const add = (k, v, tag) => { dl.append(el('dt',{},k)); const dd = el('dd',{}, v==null?'—':String(v)); if(tag){ dd.append(' '); dd.append(el('span',{class:'tag '+tag[0]},tag[1])); } dl.append(dd); };
+  add('ICAO24', a.icao24, ['t-live','LIVE']);
+  add('Altitude', a.alt_ft!=null ? a.alt_ft.toLocaleString()+' ft' : (a.on_ground?'on ground':null), ['t-live','LIVE']);
+  add('Ground speed', a.speed_kt!=null ? a.speed_kt+' kt' : null, ['t-live','LIVE']);
+  add('Heading', a.heading!=null ? Math.round(a.heading)+'°' : null, ['t-live','LIVE']);
+  add('Climb rate', a.vrate_fpm!=null ? a.vrate_fpm+' ft/min' : null, ['t-live','LIVE']);
+  add('Distance to BOS', a.dist_km+' km');
+  add('Status', a.status.replace('_',' '), ['t-inf','INFERRED']);
+  add('Rough ETA', a.eta_min!=null ? a.eta_min+' min' : null, ['t-inf','INFERRED']);
+  add('Last contact', a.age_s+' s ago' + (a.stale?' (stale)':''));
+  add('Registered in', a.origin_country);
+  add('Aircraft type', 'not provided by OpenSky', ['t-asm','UNAVAILABLE']);
+  add('Simulated pier', a.sampled ? 'selected if it lands' : 'not selected');
+}
+
+function drawPier(){
+  const box = document.getElementById('pier'), cnt = document.getElementById('counters');
+  const sim = S.sim;
+  document.getElementById('pierNote').textContent = (
+    `${sim.sample_one_in===1 ? 'Every detected real landing is handed to this 8-gate simulated pier.' : `Each real landing has a fixed 1-in-${sim.sample_one_in||'N'} chance (by aircraft ID) of being handed to this 8-gate simulated pier, so its traffic stays manageable.`} From touchdown on, everything here is simulated: taxi-in, gate, scheduled departure (no schedule feed is connected), passengers, bags, task durations and crews. Sampled landings so far: ${sim.landings_sampled||0}.`);
+  const P = sim.policies && sim.policies[pierPol];
+  box.replaceChildren(); cnt.replaceChildren();
+  if(!P){ box.append(el('div',{class:'empty'}, 'Waiting for the first sampled landing. When ADS-B shows a selected aircraft touching down at Logan, its turnaround starts here.')); return; }
+  const W = Math.max(360, box.clientWidth), n = 8, Lm = 76, R = 6, sw = (W-Lm-R)/n, yS = 40, hS = 150, yR = yS+hS+22, rowH = 15, H = yR+RT.length*rowH+12;
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS,'svg'); svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.setAttribute('width','100%'); svg.setAttribute('role','img'); svg.setAttribute('aria-label','Simulated pier: gates, aircraft, task progress and ground units');
+  const add = (tag, at, text) => { const e = document.createElementNS(NS, tag); for(const k in at) e.setAttribute(k, at[k]); if(text!=null) e.textContent = text; svg.append(e); return e; };
+  const gx = g => Lm + sw*(g+0.5);
+  const tx = (P.taxiing||[]).map(x => `${x.flight} (gate in ~${Math.max(1, Math.ceil(x.mins_to_block))} min)`);
+  const topLine = [tx.length ? 'Taxiing in: '+tx.join(', ') : '', P.queue.length ? 'Holding for a gate: '+P.queue.join(', ') : ''].filter(Boolean).join('   ·   ') || 'No aircraft taxiing in or holding for a gate';
+  add('text',{x:4,y:12,fill:P.queue.length?C.warn:(tx.length?C.acc:C.mut),'font-size':11}, topLine);
+  add('rect',{x:Lm,y:yS-14,width:W-Lm-R,height:9,rx:2,fill:'#1a2c49'});
+  for(let g=0; g<n; g++){ add('rect',{x:Lm+sw*g+2,y:yS,width:sw-4,height:hS,rx:4,fill:C.panel2,stroke:C.line}); add('text',{x:gx(g),y:yS+12,'text-anchor':'middle',fill:C.mut,'font-size':10}, 'G'+(g+1)+(g<2?' · W':'')); }
+  const FILL = {wait:C.warn, work:C.acc, done:'#2c7a5a'};
+  for(const a of P.aircraft){
+    const cx = gx(a.gate), col = a.ready ? C.ok : (a.late ? C.bad : C.fg), s = Math.min(a.category==='wide'?24:19, sw*.38);
+    add('path',{d:'M0,-1 L0.12,-0.6 L0.12,-0.15 L0.95,0.25 L0.95,0.38 L0.12,0.15 L0.1,0.7 L0.35,0.88 L0.35,0.98 L0,0.9 L-0.35,0.98 L-0.35,0.88 L-0.1,0.7 L-0.12,0.15 L-0.95,0.38 L-0.95,0.25 L-0.12,-0.15 L-0.12,-0.6 Z', transform:`translate(${cx},${yS+46}) scale(${s})`, fill:col});
+    add('text',{x:cx,y:yS+84,'text-anchor':'middle',fill:C.fg,'font-size':10.5,'font-weight':600}, a.flight);
+    add('text',{x:cx,y:yS+96,'text-anchor':'middle',fill:a.late&&!a.ready?C.bad:C.mut,'font-size':9.5}, 'STD '+clk(a.sched_out_min)+'*');
+    const cs = Math.max(6, Math.min(12, (sw-16)/3));
+    a.tasks.forEach((st,i) => { const x = cx-1.5*cs-2+(i%3)*(cs+2), y = yS+104+Math.floor(i/3)*(cs+2);
+      add('rect',{x,y,width:cs,height:cs,rx:2,fill:FILL[st]||'none',stroke:st==='enroute'?C.acc:(st==='blocked'?'#2b4266':'none'),'stroke-width':st==='enroute'?1.5:1}); });
+  }
+  const stack = {};
+  const px = p => p==null ? Lm-22 : gx(p);
+  add('text',{x:Lm-22,y:yR-7,'text-anchor':'middle',fill:C.mut,'font-size':9.5},'depot');
+  RT.forEach((r,i) => { const y = yR+i*rowH; add('line',{x1:Lm-22,x2:W-R,y1:y,y2:y,stroke:'#162740'}); add('text',{x:4,y:y+3.5,fill:RCOL[r],'font-size':10}, r); });
+  for(const u of P.units){
+    const y = yR + RT.indexOf(u.rtype)*rowH;
+    let x = px(u.pos); if(u.mode==='enroute') x = px(u.pos) + (px(u.to)-px(u.pos))*Math.max(0,Math.min(1,u.frac));
+    const k = u.rtype+'@'+Math.round(x/4); stack[k] = (stack[k]||0)+1; x += (stack[k]-1)*7;
+    add('circle',{cx:x,cy:y,r:4.5,fill:u.mode==='work'?RCOL[u.rtype]:(u.mode==='enroute'?C.bg:'#3a4d6b'),stroke:u.mode==='enroute'?RCOL[u.rtype]:'none','stroke-width':1.6});
+  }
+  box.append(svg);
+  for(const [key,label] of [['ai','AI-assisted'],['fcfs','Conventional']]){
+    const c = sim.policies[key] && sim.policies[key].counters; if(!c) continue;
+    const span = el('span',{}, label+': departed / on time / tasks waiting / delay so far');
+    span.append(el('b',{}, `${c.departed} / ${c.on_time} / ${c.waiting_tasks} / ${c.delay_so_far_min} min`));
+    cnt.append(span);
+  }
+  cnt.append(el('span',{}, '* STD is an assumed scheduled departure (simulated), not the airline’s real schedule.'));
+}
+
+function drawStatus(){
+  const st = S.status, now = S.now_utc;
+  const m = document.getElementById('mode'); m.textContent = MODES[st.mode] || st.mode; m.className = 'badge b-'+st.mode;
+  const box = document.getElementById('status'); box.replaceChildren();
+  const item = (label, val, cls) => { const s = el('span',{}, label+' '); const b = el('b', cls?{class:cls}:{}, val); s.append(b); box.append(s); };
+  item('Last good update:', st.last_ok_utc ? Math.round(now - st.last_ok_utc)+' s ago' : 'none yet', st.last_ok_utc && now-st.last_ok_utc > 3*st.interval_s ? 'err' : null);
+  item('Polling every', Math.round(st.interval_s)+' s');
+  item('Aircraft in view:', String(S.aircraft.length));
+  if(st.mode==='live') item('OpenSky:', (st.authenticated?'authenticated':'anonymous') + (st.credits_remaining!=null?' · '+st.credits_remaining+' credits left':''));
+  if(st.mode==='cached_replay') item('Recording from', st.recorded_at || '—');
+  if(st.error) item('Feed error:', st.error, 'err');
+}
+
+function render(){ if(!S) return; drawStatus(); drawMap(); drawTables(); drawDetail(); drawPier(); }
+
+async function poll(){
+  try{
+    const r = await fetch('/api/state', {cache:'no-store'});
+    S = await r.json();
+    offset = S.now_utc - Date.now()/1000;
+    if(!map && S.airport) initMap(S.airport);
+    render();
+  }catch(e){ document.getElementById('status').textContent = 'Lost connection to the local AeroFlow server (is it still running?)'; }
+}
+setInterval(() => { document.getElementById('clock').textContent = fmt.format(new Date((Date.now()/1000 + offset)*1000)); }, 500);
+document.getElementById('closeDetail').addEventListener('click', () => { selected = null; render(); });
+document.querySelectorAll('.tbtn').forEach(b => b.addEventListener('click', () => { pierPol = b.dataset.p; document.querySelectorAll('.tbtn').forEach(x => x.classList.toggle('on', x===b)); render(); }));
+window.addEventListener('resize', () => drawPier());
+poll(); setInterval(poll, 3000);
+</script>
+</body>
+</html>

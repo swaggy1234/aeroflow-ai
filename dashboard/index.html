@@ -1,0 +1,875 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="freeform">
+<style>
+#dash-root{--dash-gutter:0}
+.af{--bg:#0a1424;--panel:#0f1c31;--panel2:#13233d;--line:#1f3352;--fg:#dbe6f5;--mut:#8ca2c2;--acc:#4cc3ff;--ok:#3ecf8e;--warn:#f2b84b;--bad:#ff6b6b;background:var(--bg);color:var(--fg);font-family:var(--font-anthropic-sans);padding:20px 22px 28px;box-sizing:border-box}
+.af *{box-sizing:border-box}
+.af-top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:14px}
+.af-title{font-size:22px;font-weight:600;margin:0;color:var(--fg)}
+.af-sub{color:var(--mut);margin:6px 0 0;font-size:13px;line-height:1.5;max-width:78ch}
+.af-sub b{color:var(--fg)}
+.af-mode{font:600 11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--warn);border:1px solid #5a4620;background:#2a2112;padding:6px 9px;border-radius:4px;display:inline-block}
+.af-status{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px}
+.af-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:0}
+.af-controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:14px 0 10px}
+.af-controls label{font-size:12px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.af select.dash-select{background-color:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:4px;font-size:13px;max-width:100%}
+.af-player{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-bottom:12px;min-height:48px}
+.af-btn{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:5px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+.af-btn:hover{border-color:var(--acc)}
+.af-btn.on{background:#123a55;border-color:var(--acc);color:#fff}
+.af-clock{font:600 20px/1 ui-monospace,Menlo,monospace;color:var(--acc);min-width:5ch}
+.af-range{flex:1;min-width:150px;accent-color:var(--acc)}
+.af-tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);margin:6px 0 14px}
+.af-tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--mut);padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+.af-tab.on{color:var(--fg);border-bottom-color:var(--acc)}
+.af-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:14px}
+.af-card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;position:relative;min-width:0;margin-bottom:14px}
+.af-card h3{margin:0 0 2px;font-size:14px;font-weight:600;color:var(--fg)}
+.af-note{margin:2px 0 8px;font-size:12px;color:var(--mut);line-height:1.45}
+.af-kpis{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:8px;font-size:11.5px;color:var(--mut);min-height:40px}
+.af-kpis b{display:block;font:600 16px/1.3 ui-monospace,Menlo,monospace;color:var(--fg)}
+.af-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px;color:var(--mut);margin:4px 0 10px}
+.af-sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.af-table-wrap{overflow-x:auto}
+.af table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--fg)}
+.af th{color:var(--mut);font-weight:500;text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap}
+.af td{border-bottom:1px solid #16273f;padding:5px 8px;white-space:nowrap}
+.af .num{text-align:right}
+.af .tag{font:600 10.5px ui-monospace,Menlo,monospace;letter-spacing:.04em;padding:2px 6px;border-radius:3px;border:1px solid #5a4620;color:var(--warn)}
+.af .late{color:var(--bad)} .af .okc{color:var(--ok)} .af .warnc{color:var(--warn)}
+.af-tip{position:absolute;pointer-events:none;background:#0b1830;border:1px solid var(--acc);color:var(--fg);font-size:12px;padding:6px 8px;border-radius:4px;white-space:nowrap;z-index:5}
+.af h2{font-size:15px;margin:18px 0 6px;color:var(--fg)}
+.af p{font-size:13px;line-height:1.55}
+.af-prose{max-width:82ch}
+.af-prose li{font-size:13px;line-height:1.55;margin-bottom:4px}
+.af-prose a{color:var(--acc)}
+.af-log{list-style:none;margin:0;padding:0;font-size:12.5px;max-height:460px;overflow:auto}
+.af-log li{border-bottom:1px solid #16273f;padding:6px 0}
+.af-mono{font-family:ui-monospace,Menlo,monospace}
+.af-matrix td.chosen{background:#123a55;color:#fff;outline:1px solid var(--acc)}
+.af-snapbtns{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.af-lead{font-size:14px;line-height:1.55;max-width:82ch}
+.af-lead b{font-family:ui-monospace,Menlo,monospace}
+@media print{.af section[hidden]{display:block!important}.af-player,.af-tabs{display:none}}
+</style>
+<div class="af">
+  <header class="af-top" id="top">
+    <div>
+      <h1 class="af-title">AeroFlow AI · Turnaround Operations Lab</h1>
+      <p class="af-sub">Boston Logan–inspired digital twin comparing conventional and AI-assisted ground-crew scheduling on identical simulated days. <span data-draw="headline">—</span></p>
+    </div>
+    <div>
+      <div class="af-mode">Synthetic demonstration mode · all ground operations simulated</div>
+      <div class="af-status">
+        <span><span class="af-dot" style="background:#ff6b6b"></span>Live flight data: not connected</span>
+        <span><span class="af-dot" style="background:#ff6b6b"></span>BTS history: not loaded</span>
+        <span><span class="af-dot" style="background:#3ecf8e"></span>Simulation engine output: loaded</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="af-controls" id="controls">
+    <label>Scenario <select class="dash-select" data-draw="scenario" data-source="scenarios" aria-label="Scenario"></select></label>
+    <label>Side A <select class="dash-select" id="polA" aria-label="Policy for side A">
+      <option value="1_fcfs_standard">1 · Conventional FCFS</option>
+      <option value="2_least_slack_rule">2 · Least-slack rule</option>
+      <option value="3_opt_historical_mean">3 · Optimizer + historical averages</option>
+      <option value="4_opt_ml_predictions">4 · Optimizer + ML predictions</option>
+    </select></label>
+    <label>Side B <select class="dash-select" id="polB" aria-label="Policy for side B">
+      <option value="1_fcfs_standard">1 · Conventional FCFS</option>
+      <option value="2_least_slack_rule">2 · Least-slack rule</option>
+      <option value="3_opt_historical_mean">3 · Optimizer + historical averages</option>
+      <option value="4_opt_ml_predictions">4 · Optimizer + ML predictions</option>
+    </select></label>
+    <label>Board, Gantt and resources show <select class="dash-select" id="sideSel" aria-label="Side shown in detail views">
+      <option value="A">Side A</option>
+      <option value="B">Side B</option>
+    </select></label>
+  </div>
+
+  <div class="af-player" id="player" data-draw="player" data-source="flights"></div>
+
+  <nav class="af-tabs" id="tabs">
+    <button type="button" class="af-tab on" data-tab="lab">Comparison lab</button>
+    <button type="button" class="af-tab" data-tab="board">Flight board</button>
+    <button type="button" class="af-tab" data-tab="gantt">Turnaround Gantt</button>
+    <button type="button" class="af-tab" data-tab="resources">Ground resources</button>
+    <button type="button" class="af-tab" data-tab="decisions">AI decision center</button>
+    <button type="button" class="af-tab" data-tab="results">Experiment results</button>
+    <button type="button" class="af-tab" data-tab="method">Data &amp; method</button>
+  </nav>
+
+  <section id="lab" class="af-sec">
+    <div class="af-legend">
+      <span><span class="af-sw" style="background:#f2b84b"></span>Task waiting for a crew</span>
+      <span><span class="af-sw" style="border:1.5px solid #4cc3ff"></span>Crew en route</span>
+      <span><span class="af-sw" style="background:#4cc3ff"></span>Task in progress</span>
+      <span><span class="af-sw" style="background:#2c7a5a"></span>Task done</span>
+      <span><span class="af-sw" style="border:1px solid #2b4266"></span>Not yet possible</span>
+      <span>Aircraft: <span style="color:#dbe6f5">white</span> before scheduled departure (STD), <span style="color:#ff6b6b">red</span> past STD, <span style="color:#3ecf8e">green</span> ready for pushback</span>
+      <span>Units: filled = working, ring = driving, grey = idle, <span style="color:#ff6b6b">✕</span> = unavailable</span>
+    </div>
+    <div class="af-grid2">
+      <div class="af-card" id="sideA">
+        <h3>Side A · <span data-draw="labelA">—</span></h3>
+        <p class="af-note">Task chips per aircraft, left to right: deplane, unload bags, inspect / fuel, clean, cater / load bags, board, push.</p>
+        <div data-draw="twinA" data-source="flights tasks events scenarios" style="min-height:330px"></div>
+        <div class="af-kpis" data-draw="kpisA" data-source="replay_kpis"></div>
+      </div>
+      <div class="af-card" id="sideB">
+        <h3>Side B · <span data-draw="labelB">—</span></h3>
+        <p class="af-note">Same arrivals, same task durations, same disruptions as side A: only the scheduling decisions differ.</p>
+        <div data-draw="twinB" data-source="flights tasks events scenarios" style="min-height:330px"></div>
+        <div class="af-kpis" data-draw="kpisB" data-source="replay_kpis"></div>
+      </div>
+    </div>
+    <p class="af-note">This is one example run (seed 0). One run can favour either side by chance; the Experiment results tab shows 30 paired runs per scenario with confidence intervals. The terminal is an illustrative layout, not Boston Logan's real gates.</p>
+  </section>
+
+  <section id="board" class="af-sec" hidden>
+    <div class="af-card">
+      <h3>Flight operations board</h3>
+      <p class="af-note">Simulated flights. Off-block and delay columns are the run's final results; the status column follows the replay clock.</p>
+      <div class="af-table-wrap">
+        <table data-source="flights" data-row-key="key">
+          <thead><tr>
+            <th data-field="flight">Flight</th>
+            <th data-field="category">Body</th>
+            <th data-field="gate_no" class="num">Gate</th>
+            <th data-field="sched_in_clock">Sched. arrival</th>
+            <th data-field="arrival_clock">Arrived</th>
+            <th data-field="in_block_clock">In-block</th>
+            <th data-field="sched_out_clock">Sched. departure</th>
+            <th data-field="off_block_clock">Off-block</th>
+            <th data-field="delay_min" class="num">Dep. delay (min)</th>
+            <th>Status at replay time</th>
+            <th data-field="provenance">Data type</th>
+          </tr></thead>
+          <tbody data-draw="boardBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="gantt" class="af-sec" hidden>
+    <div class="af-card">
+      <h3>Turnaround Gantt by aircraft</h3>
+      <p class="af-note">Bars are work, thin lines are crew driving, dashed amber is time a ready task waited for a crew. White tick = scheduled departure; dot = off-block (red if 15+ min late). Shaded bands are disruptions. Point at a bar for details.</p>
+      <div class="af-legend">
+        <span><span class="af-sw" style="background:#4cc3ff"></span>Boarding</span>
+        <span><span class="af-sw" style="background:#a78bfa"></span>Baggage</span>
+        <span><span class="af-sw" style="background:#3ecf8e"></span>Cleaning</span>
+        <span><span class="af-sw" style="background:#f2b84b"></span>Catering</span>
+        <span><span class="af-sw" style="background:#ff8a5b"></span>Fuel</span>
+        <span><span class="af-sw" style="background:#e879f9"></span>Inspection</span>
+        <span><span class="af-sw" style="background:#94a3b8"></span>Pushback tug</span>
+      </div>
+      <div data-draw="gantt" data-source="tasks flights scenarios" style="position:relative;min-height:320px"></div>
+    </div>
+  </section>
+
+  <section id="resources" class="af-sec" hidden>
+    <div class="af-card">
+      <h3>Ground unit timelines</h3>
+      <p class="af-note">Each row is one crew or vehicle. Red bands are periods the unit was unavailable.</p>
+      <div data-draw="units" data-source="tasks events scenarios" style="position:relative;min-height:320px"></div>
+    </div>
+    <div class="af-card">
+      <h3>Utilisation by resource type</h3>
+      <p class="af-note">Share of available time spent driving or working, over the whole simulated period, for this run.</p>
+      <div class="af-table-wrap">
+        <table>
+          <thead><tr><th>Resource</th><th class="num">Side A (%)</th><th class="num">Side B (%)</th></tr></thead>
+          <tbody data-draw="utilBody" data-source="replay_kpis"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="decisions" class="af-sec" hidden>
+    <div class="af-grid2">
+      <div class="af-card">
+        <h3>Assignment matrix at a decision epoch</h3>
+        <p class="af-note">Policy 4's optimizer, this scenario. Each cell is the estimated cost (USD-weighted expected lateness plus small travel and start-time terms) of giving a task to a unit slot.</p>
+        <div data-draw="snapshot" data-source="assignment_snapshots"></div>
+      </div>
+      <div class="af-card">
+        <h3>Decision log with reasons</h3>
+        <p class="af-note">Policy 4's executed assignments up to the replay clock, newest first. Recommendations come straight from the optimizer's state; nothing is written by a language model.</p>
+        <ul class="af-log" data-draw="declog" data-source="decision_notes"></ul>
+      </div>
+    </div>
+    <div class="af-card">
+      <h3>Why the Hungarian algorithm is only one piece</h3>
+      <p class="af-note">At each decision moment the optimizer solves a one-shot assignment, which the Hungarian algorithm does exactly. The whole turnaround problem also has task precedence, units freeing up over time and departure deadlines, so the policy re-solves at every event and prices lateness with each task's latest start from a critical-path calculation. The full multi-period CP-SAT model is in the code but was not run in this build.</p>
+    </div>
+  </section>
+
+  <section id="results" class="af-sec" hidden>
+    <p class="af-lead" data-draw="resultsLead">—</p>
+    <div class="af-card">
+      <h3>Change in estimated delay cost versus conventional FCFS</h3>
+      <p class="af-note">Mean paired difference over 30 seeds per scenario, with 95% confidence intervals. Left of zero is cheaper than FCFS.</p>
+      <div class="af-legend">
+        <span><span class="af-sw" style="background:#f2b84b"></span>2 · Least-slack rule</span>
+        <span><span class="af-sw" style="background:#a78bfa"></span>3 · Optimizer + historical averages</span>
+        <span><span class="af-sw" style="background:#4cc3ff"></span>4 · Optimizer + ML predictions</span>
+      </div>
+      <div data-draw="effects" data-source="paired_results" style="position:relative;min-height:330px"></div>
+    </div>
+    <div class="af-card">
+      <h3>Does ML prediction add value over historical averages?</h3>
+      <p class="af-note">Policy 4 minus policy 3, same optimizer, only the task-duration estimates differ. Paired over 30 seeds.</p>
+      <div class="af-table-wrap">
+        <table data-source="paired_results" data-row-key="key">
+          <thead><tr>
+            <th data-field="scenario_label">Scenario</th>
+            <th data-field="pct_diff_2dp" class="num">Cost change (%)</th>
+            <th data-field="pct_lo_2dp" class="num">95% CI low (%)</th>
+            <th data-field="pct_hi_2dp" class="num">95% CI high (%)</th>
+            <th data-field="crosses_zero_text">Interval crosses zero</th>
+            <th data-field="share_better_pct" class="num">Seeds where ML was cheaper (%)</th>
+          </tr></thead>
+          <tbody data-draw="mlBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="af-card">
+      <h3>Policy averages by scenario</h3>
+      <p class="af-note">Means over 30 seeds. Cost uses the documented delay-cost model; runtime is the whole simulated day.</p>
+      <div class="af-table-wrap">
+        <table data-source="policy_means" data-row-key="key">
+          <thead><tr>
+            <th data-field="scenario_label">Scenario</th>
+            <th data-field="policy_label">Policy</th>
+            <th data-field="on_time_pct_1dp" class="num">On-time dep. (%)</th>
+            <th data-field="total_delay_min_0dp" class="num">Total delay (min)</th>
+            <th data-field="total_cost_0dp" class="num">Est. delay cost (USD)</th>
+            <th data-field="mean_turnaround_1dp" class="num">Mean turnaround (min)</th>
+            <th data-field="runtime_ms" class="num">Runtime (ms)</th>
+          </tr></thead>
+          <tbody data-draw="pmBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="af-card">
+      <h3>Model B · task-duration prediction (synthetic data)</h3>
+      <p class="af-note">Held-out evaluation on the 30 evaluation scenarios. Trained on durations produced by the simulator itself, so this shows the pipeline works, not real-airline accuracy.</p>
+      <div class="af-table-wrap">
+        <table data-source="model_b" data-row-key="estimator">
+          <thead><tr>
+            <th data-field="estimator">Estimator</th>
+            <th data-field="MAE_min_2dp" class="num">MAE (min)</th>
+            <th data-field="RMSE_min_2dp" class="num">RMSE (min)</th>
+            <th data-field="MedAE_min_2dp" class="num">Median abs. error (min)</th>
+            <th data-field="bias_min_2dp" class="num">Bias (min)</th>
+            <th data-field="pi80_coverage_2dp" class="num">80% interval coverage</th>
+          </tr></thead>
+          <tbody data-draw="mbBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="method" class="af-sec" hidden>
+    <div class="af-card af-prose">
+      <h3>What is real and what is simulated</h3>
+      <p>Everything on this page is <b>simulated</b>. No live or historical flight data is connected yet: OpenSky, FlightAware and BTS integrations are designed but untested here, and the page never substitutes synthetic data for real data silently.</p>
+      <ul>
+        <li><b>Schedules and arrivals:</b> synthetic day starting 06:00, 16 aircraft (24 in high congestion), 8 gates of which 2 take wide-bodies.</li>
+        <li><b>Task durations:</b> placeholder priors scaled by passengers, bags, body type and time of day, with random variation. They should be replaced with values from Boeing and Airbus airport planning documents.</li>
+        <li><b>Calibration:</b> scheduled ground time was shifted so conventional FCFS departs about 78% of flights on time. That 78% is a placeholder, not a measured Boston Logan figure.</li>
+        <li><b>Costs:</b> based on Airlines for America's 2024 figure of $100.76 per block minute. Delay at the gate uses crew, ownership and other costs only ($49.40/min), with no fuel; wide-bodies count double. These are assumptions.</li>
+        <li><b>Fair comparison:</b> all policies see identical arrivals, durations and disruptions (common random numbers). Gate assignment and pushback tugs follow the same fixed rules for every policy.</li>
+        <li><b>Honest seeds:</b> Model B was trained on seeds 1000–1199, the optimizer tuned on 1000–1011, the world calibrated on 1300–1339, and results reported on seeds 0–29 only.</li>
+      </ul>
+      <h3>Limitations</h3>
+      <ul>
+        <li>The gap between policies partly reflects the simulator we wrote. It is a counterfactual estimate, not evidence that a real airline would save the same amount.</li>
+        <li>The departure restriction is a simplified ground stop. Real FAA ground stops differ in scope and rules.</li>
+        <li>This is an educational decision-support prototype. It never issues aircraft instructions, authorizes movement or overrides any restriction.</li>
+      </ul>
+      <p>Full specification and research evidence: <a href="https://claude.ai/artifact/BJNNwJXVwgHw2EZFyvccW4" target="_blank" rel="noopener">AeroFlow AI — Implementation Strategy &amp; Technical Specification</a>.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  const AF = window.AF = window.AF || {};
+  AF.scenario = AF.scenario || 'crew_shortage';
+  AF.A = AF.A || '1_fcfs_standard';
+  AF.B = AF.B || '4_opt_ml_predictions';
+  AF.side = AF.side || 'B';
+  AF.t = AF.t || 0;
+  AF.playing = false;
+  AF.speed = AF.speed || 6;
+  AF.snap = AF.snap || 0;
+  AF.subs = AF.subs || {};
+  AF.ORDER = ['routine','high_congestion','crew_shortage','equipment_failure','weather','ground_stop'];
+  AF.SHORT = {routine:'Routine', high_congestion:'High congestion', crew_shortage:'Crew shortage', equipment_failure:'Equipment failure', weather:'Weather cluster', ground_stop:'Departure restriction'};
+  AF.POL = {'1_fcfs_standard':'1 · Conventional FCFS','2_least_slack_rule':'2 · Least-slack rule','3_opt_historical_mean':'3 · Optimizer + historical averages','4_opt_ml_predictions':'4 · Optimizer + ML predictions'};
+  AF.PCOL = {'2_least_slack_rule':'#f2b84b','3_opt_historical_mean':'#a78bfa','4_opt_ml_predictions':'#4cc3ff'};
+  AF.RT = ['boarding','baggage','cleaning','catering','fuel','inspection','tug'];
+  AF.RCOL = {boarding:'#4cc3ff',baggage:'#a78bfa',cleaning:'#3ecf8e',catering:'#f2b84b',fuel:'#ff8a5b',inspection:'#e879f9',tug:'#94a3b8'};
+  AF.TASKS = ['DEPLANE','BAG_UNLOAD','INSPECT','FUEL','CLEAN','CATER','BAG_LOAD','BOARD','PUSH'];
+  AF.TLABEL = {DEPLANE:'Deplane',BAG_UNLOAD:'Unload bags',INSPECT:'Inspection',FUEL:'Refuel',CLEAN:'Cabin clean',CATER:'Catering',BAG_LOAD:'Load bags',BOARD:'Boarding',PUSH:'Pushback'};
+  AF.C = {bg:'#0a1424',fg:'#dbe6f5',mut:'#8ca2c2',line:'#1f3352',panel:'#0f1c31',panel2:'#13233d',acc:'#4cc3ff',ok:'#3ecf8e',warn:'#f2b84b',bad:'#ff6b6b'};
+  AF.clk = function(m){ if(m==null||!isFinite(m)) return '—'; let t=Math.round(360+m); t=((t%1440)+1440)%1440; return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'); };
+  const enc = s => String(s).replace(/%/g,'%25').replace(/&/g,'%26').replace(/=/g,'%3D');
+  AF.where = obj => Object.entries(obj).map(([k,v]) => enc(k)+'='+enc(v)).join('&');
+  AF.signed = v => (v==null ? '—' : (v>0 ? '+'+v : String(v)));
+  AF.render = function(){ for(const k in AF.subs){ try{ AF.subs[k](AF.t); }catch(e){ console.error(e); } } };
+  AF.redraw = function(){ ['player','headline','labelA','labelB','twinA','twinB','kpisA','kpisB','boardBody','gantt','units','utilBody','snapshot','declog'].forEach(n => dash.draw(n)); };
+  AF.state = function(tr,t){
+    if(!tr) return 'blocked';
+    if(tr.end!=null && t>=tr.end) return 'done';
+    if(tr.start!=null && t>=tr.start) return 'work';
+    if(tr.assign_t!=null && t>=tr.assign_t) return 'enroute';
+    if(tr.eligible_t!=null && t>=tr.eligible_t) return 'wait';
+    return 'blocked';
+  };
+  AF.unitAt = function(P,uid,t){
+    const L = P.units[uid] || [];
+    let i = -1;
+    for(let j=0;j<L.length;j++){ if(L[j].assign_t<=t) i=j; else break; }
+    const down = (P.outages[uid]||[]).some(([a,b]) => t>=a && t<b);
+    if(i<0) return {pos:null, mode: down?'down':'idle'};
+    const a = L[i], prev = i>0 ? L[i-1].gate : null;
+    if(a.start==null || t<a.start){ const span = a.start==null ? 1 : Math.max(0.01, a.start-a.assign_t); return {pos:prev, to:a.gate, frac:(t-a.assign_t)/span, mode:'enroute'}; }
+    if(a.end==null || t<a.end) return {pos:a.gate, mode:'work'};
+    return {pos:a.gate, mode: down?'down':'idle'};
+  };
+  AF.idx = function(){
+    const ids = ['scenarios','flights','tasks','events','replay_kpis'];
+    const d = {};
+    for(const i of ids){ d[i] = dash.data(i); if(d[i].status!=='ok') return {status:d[i].status}; }
+    const sig = AF.scenario+'|'+ids.map(i => d[i].data.length).join(',');
+    if(AF._ix && AF._ix.sig===sig) return AF._ix;
+    const sc = d.scenarios.data.find(r => r.scenario===AF.scenario);
+    if(!sc) return {status:'missing'};
+    const res = JSON.parse(sc.resources), dis = JSON.parse(sc.disruptions);
+    const byPol = {};
+    for(const f of d.flights.data){ if(f.scenario!==AF.scenario) continue; (byPol[f.policy] = byPol[f.policy] || {flights:[],tasks:{},units:{},outages:{}}).flights.push(f); }
+    for(const tr of d.tasks.data){
+      if(tr.scenario!==AF.scenario) continue;
+      const P = byPol[tr.policy]; if(!P) continue;
+      (P.tasks[tr.ac] = P.tasks[tr.ac] || {})[tr.task] = tr;
+      if(tr.unit && tr.assign_t!=null) (P.units[tr.unit] = P.units[tr.unit] || []).push(tr);
+    }
+    for(const P of Object.values(byPol)){
+      for(const u in P.units) P.units[u].sort((a,b) => a.assign_t-b.assign_t);
+      P.flights.sort((a,b) => (a.in_block==null?1e9:a.in_block)-(b.in_block==null?1e9:b.in_block));
+    }
+    for(const e of d.events.data){
+      if(e.scenario!==AF.scenario || !e.unit) continue;
+      const P = byPol[e.policy]; if(!P) continue;
+      const L = (P.outages[e.unit] = P.outages[e.unit] || []);
+      if(e.type==='UNIT_UNAVAILABLE') L.push([e.t, Infinity]);
+      else if(e.type==='UNIT_RESTORED' && L.length) L[L.length-1][1] = e.t;
+    }
+    let tEnd = 0;
+    for(const P of Object.values(byPol)) for(const f of P.flights) tEnd = Math.max(tEnd, f.off_block||0);
+    const units = [];
+    for(const r of AF.RT) for(let k=1;k<=(res[r]||0);k++) units.push({uid:r+'-'+k, rtype:r});
+    AF._ix = {status:'ok', sig, sc, res, dis, units, byPol, tEnd: Math.ceil(tEnd+5), nGates: sc.n_gates,
+      restr: dis.filter(x => x.kind==='restriction'), wide: String(sc.wide_gates).split(',').map(Number)};
+    if(AF.t > AF._ix.tEnd) AF.t = 0;
+    return AF._ix;
+  };
+})();
+</script>
+
+<script>
+(function(){
+  const AF = window.AF;
+  for(const [id,key] of [['polA','A'],['polB','B'],['sideSel','side']]){
+    document.querySelectorAll('#'+id).forEach(s => {
+      s.value = AF[key];
+      s.addEventListener('change', () => { AF[key] = s.value; AF.redraw(); });
+    });
+  }
+  const tabs = [...document.querySelectorAll('.af-tab')];
+  function openTab(name){
+    tabs.forEach(b => b.classList.toggle('on', b.dataset.tab===name));
+    document.querySelectorAll('.af-sec').forEach(sec => { sec.hidden = sec.id!==name; });
+    document.querySelectorAll('#'+name+' [data-draw]').forEach(el => dash.draw(el.dataset.draw));
+    dash.setLink(name);
+  }
+  tabs.forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
+  const h = (location.hash||'').slice(1);
+  if(h && tabs.some(b => b.dataset.tab===h)) openTab(h);
+  window.addEventListener('beforeprint', () => {
+    document.querySelectorAll('.af-sec').forEach(s => { s.hidden = false; });
+    document.querySelectorAll('.af-sec [data-draw]').forEach(el => dash.draw(el.dataset.draw));
+  });
+  window.addEventListener('afterprint', () => { const on = tabs.find(b => b.classList.contains('on')); openTab(on ? on.dataset.tab : 'lab'); });
+})();
+</script>
+
+<script>
+dash.calc('summary_counts', {
+  title: 'Counts of significant comparisons',
+  description: 'How many paired cost comparisons have a 95% interval entirely below zero, and how many ML-vs-historical intervals exclude zero.',
+  inputs: ['paired_results'],
+  fn: (paired) => {
+    const vsFcfs = paired.filter(r => r.metric === 'total_cost' && r.baseline === '1_fcfs_standard');
+    const ml = paired.filter(r => r.metric === 'total_cost' && r.baseline === '3_opt_historical_mean' && r.policy === '4_opt_ml_predictions');
+    return [{
+      vs_fcfs_total: vsFcfs.length,
+      vs_fcfs_below_zero: vsFcfs.filter(r => r.ci95_hi < 0).length,
+      ml_total: ml.length,
+      ml_excludes_zero: ml.filter(r => !r.crosses_zero).length
+    }];
+  }
+});
+</script>
+
+<script>
+(function(){
+  const AF = window.AF;
+  dash.draw('scenario', sel => {
+    const g = dash.data('scenarios');
+    const rows = g.status==='ok' ? g.data.slice().sort((a,b) => AF.ORDER.indexOf(a.scenario)-AF.ORDER.indexOf(b.scenario)) : [];
+    sel.replaceChildren(...rows.map(r => new Option(r.label, r.scenario)));
+    if(rows.length) sel.value = AF.scenario;
+    sel.onchange = () => { AF.scenario = sel.value; AF.t = 0; AF.playing = false; AF._ix = null; AF.snap = 0; AF.redraw(); };
+  });
+  for(const s of ['A','B']) dash.draw('label'+s, el => { el.textContent = AF.POL[AF[s]] || '—'; });
+
+  dash.draw('headline', el => {
+    const g = dash.data('paired_results');
+    if(g.status!=='ok'){ el.textContent = '—'; return; }
+    const find = (b,p) => g.data.find(r => r.scenario===AF.scenario && r.metric==='total_cost' && r.baseline===b && r.policy===p);
+    const a = find('1_fcfs_standard','4_opt_ml_predictions'), m = find('3_opt_historical_mean','4_opt_ml_predictions');
+    if(!a || !m){ el.textContent = '—'; return; }
+    el.replaceChildren();
+    const t = s => el.append(document.createTextNode(s));
+    const b = (row, field, suffix) => { const x = document.createElement('b'); const s = document.createElement('span'); s.dataset.source='paired_results'; s.dataset.field=field; s.dataset.where=AF.where({key:row.key}); s.textContent = AF.signed(row[field]); x.append(s, document.createTextNode(suffix||'')); el.append(x); };
+    t('In this scenario, over 30 paired runs, the AI-assisted optimizer changed estimated delay cost by ');
+    b(a,'pct_diff_2dp','%'); t(' versus conventional FCFS (95% CI '); b(a,'pct_lo_2dp','%'); t(' to '); b(a,'pct_hi_2dp','%');
+    t('). Adding ML predictions to the same optimizer changed it by '); b(m,'pct_diff_2dp','%');
+    t(m.crosses_zero ? ', which is indistinguishable from zero.' : ', and that interval excludes zero.');
+  });
+
+  dash.draw('player', {
+    mount(el){
+      const mk = (tag, cls, txt) => { const e = document.createElement(tag); e.className = cls; e.textContent = txt; if(tag==='button') e.type = 'button'; return e; };
+      const m = {};
+      m.play = mk('button','af-btn','▶ Play'); m.pause = mk('button','af-btn','❚❚ Pause'); m.reset = mk('button','af-btn','↺ Restart');
+      m.clock = mk('span','af-clock','—');
+      m.range = document.createElement('input'); m.range.type='range'; m.range.className='af-range'; m.range.min='0'; m.range.step='0.5'; m.range.setAttribute('aria-label','Replay time');
+      m.speed = document.createElement('select'); m.speed.className='dash-select'; m.speed.setAttribute('aria-label','Replay speed');
+      [[2,'2 sim-min/s'],[6,'6 sim-min/s'],[15,'15 sim-min/s'],[30,'30 sim-min/s']].forEach(([v,l]) => m.speed.append(new Option(l, String(v))));
+      m.speed.value = String(AF.speed);
+      m.info = mk('span','af-note','');
+      el.append(m.play, m.pause, m.reset, m.clock, m.range, m.speed, m.info);
+      m.sync = () => { m.play.hidden = AF.playing; m.pause.hidden = !AF.playing; m.clock.textContent = AF.clk(AF.t); m.range.value = String(AF.t); };
+      m.play.addEventListener('click', () => { const ix = AF.idx(); if(ix.status!=='ok') return; if(AF.t >= ix.tEnd) AF.t = 0; AF.playing = true; m.last = null; m.sync(); });
+      m.pause.addEventListener('click', () => { AF.playing = false; m.sync(); });
+      m.reset.addEventListener('click', () => { AF.t = 0; AF.playing = false; m.sync(); AF.render(); });
+      m.range.addEventListener('input', () => { AF.t = +m.range.value; m.clock.textContent = AF.clk(AF.t); AF.render(); });
+      m.speed.addEventListener('change', () => { AF.speed = +m.speed.value; });
+      const loop = ts => {
+        m.raf = requestAnimationFrame(loop);
+        if(!AF.playing){ m.last = null; return; }
+        if(m.last != null){
+          const ix = AF._ix; const dt = Math.min(0.1, (ts - m.last)/1000);
+          AF.t += dt * AF.speed;
+          if(ix && AF.t >= ix.tEnd){ AF.t = ix.tEnd; AF.playing = false; }
+          m.sync(); AF.render();
+        }
+        m.last = ts;
+      };
+      m.raf = requestAnimationFrame(loop);
+      return m;
+    },
+    update(el, m){
+      const ix = AF.idx();
+      if(ix.status!=='ok'){ m.info.textContent = 'Loading simulation output…'; return; }
+      m.range.max = String(ix.tEnd);
+      m.info.textContent = 'Simulated clock 06:00–' + AF.clk(ix.tEnd) + ' · seed 0';
+      m.sync();
+    },
+    unmount(el, m){ cancelAnimationFrame(m.raf); AF.playing = false; }
+  });
+
+  function kpis(el, side){
+    const g = dash.data('replay_kpis');
+    if(g.status!=='ok'){ el.textContent = '—'; return; }
+    const r = g.data.find(x => x.scenario===AF.scenario && x.policy===AF[side]);
+    if(!r){ el.textContent = '—'; return; }
+    el.replaceChildren();
+    const items = [['On-time departures','on_time_pct_1dp','%'],['Total departure delay','total_delay_min_0dp',' min'],['Est. delay cost','total_cost_0dp',' USD'],['Mean turnaround','mean_turnaround_1dp',' min'],['Peak task backlog','peak_backlog','']];
+    for(const [lab, f, suf] of items){
+      const sp = document.createElement('span'); sp.append(document.createTextNode(lab));
+      const b = document.createElement('b'); const v = document.createElement('span');
+      v.dataset.source='replay_kpis'; v.dataset.field=f; v.dataset.where=AF.where({key:r.key}); v.textContent = String(r[f]);
+      b.append(v, document.createTextNode(suf)); sp.append(b); el.append(sp);
+    }
+    const note = document.createElement('span'); note.textContent = 'Final values for this run'; note.style.alignSelf='flex-end'; el.append(note);
+  }
+  dash.draw('kpisA', el => kpis(el,'A'));
+  dash.draw('kpisB', el => kpis(el,'B'));
+})();
+</script>
+
+<script>
+(function(){
+  const AF = window.AF, C = AF.C;
+  const FILL = {wait:C.warn, work:C.acc, done:'#2c7a5a'};
+  const PLANE = 'M0,-1 L0.12,-0.6 L0.12,-0.15 L0.95,0.25 L0.95,0.38 L0.12,0.15 L0.1,0.7 L0.35,0.88 L0.35,0.98 L0,0.9 L-0.35,0.98 L-0.35,0.88 L-0.1,0.7 L-0.12,0.15 L-0.95,0.38 L-0.95,0.25 L-0.12,-0.15 L-0.12,-0.6 Z';
+  function drawTwin(el, side){
+    const key = 'twin'+side;
+    const ix = AF.idx();
+    const P = ix.status==='ok' ? ix.byPol[AF[side]] : null;
+    if(!P){ delete AF.subs[key]; el.textContent = '—'; return; }
+    el.textContent = '';
+    const W = Math.max(340, el.clientWidth), n = ix.nGates, L = 76, R = 6, sw = (W-L-R)/n;
+    const yS = 44, hS = 156, yR = yS+hS+22, rowH = 15, H = yR + AF.RT.length*rowH + 26;
+    const svg = d3.select(el).append('svg').attr('viewBox','0 0 '+W+' '+H).attr('width','100%').style('display','block')
+      .attr('role','img').attr('aria-label','Simulated terminal with gates, aircraft, task progress and ground units for '+AF.POL[AF[side]]);
+    svg.append('rect').attr('x',L).attr('y',yS-14).attr('width',W-L-R).attr('height',9).attr('rx',2).style('fill','#1a2c49');
+    svg.append('text').attr('x',4).attr('y',yS-6).text('Terminal').style('font-size','10.5px').style('fill',C.mut);
+    const gx = g => L + sw*(g+0.5);
+    for(let g=0; g<n; g++){
+      const wide = ix.wide.includes(g);
+      svg.append('rect').attr('x',L+sw*g+2).attr('y',yS).attr('width',sw-4).attr('height',hS).attr('rx',4).style('fill',C.panel2).style('stroke',C.line);
+      svg.append('text').attr('x',gx(g)).attr('y',yS+12).attr('text-anchor','middle').text('G'+(g+1)+(wide?' · W':'')).style('font-size','10px').style('fill',C.mut);
+    }
+    AF.RT.forEach((r,i) => {
+      const y = yR + i*rowH;
+      svg.append('line').attr('x1',L-22).attr('x2',W-R).attr('y1',y).attr('y2',y).style('stroke','#162740');
+      svg.append('text').attr('x',4).attr('y',y+3.5).text(r).style('font-size','10px').style('fill',AF.RCOL[r]);
+    });
+    svg.append('text').attr('x',L-22).attr('y',yR-7).attr('text-anchor','middle').text('depot').style('font-size','9.5px').style('fill',C.mut);
+    const dyn = svg.append('g');
+    const flights = P.flights;
+    const render = t => {
+      dyn.selectAll('*').remove();
+      const queue = flights.filter(f => f.arrival<=t && (f.in_block==null || t<f.in_block)).map(f => f.flight);
+      dyn.append('text').attr('x',4).attr('y',12).text(queue.length ? 'Holding for a gate: '+queue.join(', ') : 'No aircraft holding for a gate').style('font-size','11px').style('fill', queue.length ? C.warn : C.mut);
+      if(ix.restr.some(d => t>=d.start && t<d.end))
+        dyn.append('text').attr('x',W-R).attr('y',12).attr('text-anchor','end').text('DEPARTURE RESTRICTION ACTIVE').style('font-size','11px').style('font-weight','600').style('fill',C.bad);
+      for(const f of flights){
+        if(f.in_block==null || t<f.in_block || (f.off_block!=null && t>=f.off_block)) continue;
+        const cx = gx(f.gate), late = t>=f.sched_out, ready = f.ready!=null && t>=f.ready;
+        const fill = ready ? C.ok : (late ? C.bad : C.fg);
+        const s = Math.min(f.category==='wide' ? 24 : 19, sw*0.38);
+        dyn.append('path').attr('d',PLANE).attr('transform','translate('+cx+','+(yS+48)+') scale('+s+')').style('fill',fill);
+        dyn.append('text').attr('x',cx).attr('y',yS+86).attr('text-anchor','middle').text(f.flight).style('font-size','10.5px').style('font-weight','600').style('fill',C.fg);
+        dyn.append('text').attr('x',cx).attr('y',yS+98).attr('text-anchor','middle').text('STD '+AF.clk(f.sched_out)).style('font-size','9.5px').style('fill', late && !ready ? C.bad : C.mut);
+        const T = P.tasks[f.ac] || {}; const cs = Math.max(6, Math.min(12, (sw-16)/3));
+        AF.TASKS.forEach((tn,i) => {
+          const st = AF.state(T[tn], t);
+          const x = cx - 1.5*cs - 2 + (i%3)*(cs+2), y = yS + 106 + Math.floor(i/3)*(cs+2);
+          dyn.append('rect').attr('x',x).attr('y',y).attr('width',cs).attr('height',cs).attr('rx',2)
+            .style('fill', FILL[st] || 'none').style('stroke', st==='enroute' ? C.acc : (st==='blocked' ? '#2b4266' : 'none')).style('stroke-width', st==='enroute' ? 1.5 : 1);
+        });
+      }
+      const stack = {};
+      const px = p => p==null ? L-22 : gx(p);
+      for(const u of ix.units){
+        const s = AF.unitAt(P, u.uid, t);
+        const y = yR + AF.RT.indexOf(u.rtype)*rowH;
+        let x = px(s.pos);
+        if(s.mode==='enroute') x = px(s.pos) + (px(s.to)-px(s.pos))*Math.max(0, Math.min(1, s.frac));
+        const k = u.rtype+'@'+Math.round(x/4);
+        stack[k] = (stack[k]||0) + 1; x += (stack[k]-1)*7;
+        if(s.mode==='down'){ dyn.append('path').attr('d','M'+(x-4)+','+(y-4)+'L'+(x+4)+','+(y+4)+'M'+(x+4)+','+(y-4)+'L'+(x-4)+','+(y+4)).style('stroke',C.bad).style('stroke-width',2); continue; }
+        dyn.append('circle').attr('cx',x).attr('cy',y).attr('r',4.5)
+          .style('fill', s.mode==='work' ? AF.RCOL[u.rtype] : (s.mode==='enroute' ? C.bg : '#3a4d6b'))
+          .style('stroke', s.mode==='enroute' ? AF.RCOL[u.rtype] : 'none').style('stroke-width',1.6);
+      }
+      const dep = flights.filter(f => f.off_block!=null && f.off_block<=t);
+      const ontime = dep.filter(f => f.dep_delay<15).length;
+      const lateAtGate = flights.filter(f => f.in_block!=null && f.in_block<=t && !(f.off_block!=null && f.off_block<=t) && t>=f.sched_out).length;
+      let waiting = 0;
+      for(const f of flights){ const T = P.tasks[f.ac] || {}; for(const tn in T) if(AF.state(T[tn], t)==='wait') waiting++; }
+      const delay = dep.reduce((a,f) => a + Math.max(0, f.dep_delay), 0) + flights.filter(f => !(f.off_block!=null && f.off_block<=t) && t>f.sched_out).reduce((a,f) => a + (t-f.sched_out), 0);
+      dyn.append('text').attr('x',4).attr('y',H-8).text('Departed '+dep.length+'/'+flights.length+' · on time '+ontime+' · past STD at gate '+lateAtGate+' · tasks waiting for a crew '+waiting+' · delay so far '+Math.round(delay)+' min').style('font-size','11px').style('fill',C.mut);
+    };
+    AF.subs[key] = render;
+    render(AF.t);
+  }
+  dash.draw('twinA', el => drawTwin(el,'A'));
+  dash.draw('twinB', el => drawTwin(el,'B'));
+})();
+</script>
+
+<script>
+(function(){
+  const AF = window.AF, C = AF.C;
+  function tooltip(el){
+    const tip = d3.select(el).append('div').attr('class','af-tip').style('display','none');
+    return {
+      show(ev, txt){ const r = el.getBoundingClientRect(); tip.style('display',null).text(txt); const tw = tip.node().offsetWidth; let lx = ev.clientX - r.left + 12; if(lx + tw > r.width) lx = ev.clientX - r.left - tw - 12; tip.style('left', Math.max(0,lx)+'px').style('top', (ev.clientY - r.top + 14)+'px'); },
+      hide(){ tip.style('display','none'); }
+    };
+  }
+  function timeAxis(svg, x, tEnd, y0, y1, W){
+    const step = W < 560 ? 60 : 30; const ticks = d3.range(0, tEnd+1, step);
+    svg.append('g').selectAll('line').data(ticks).join('line').attr('x1',d => x(d)).attr('x2',d => x(d)).attr('y1',y0).attr('y2',y1).style('stroke','#162740');
+    svg.append('g').selectAll('text').data(ticks).join('text').attr('x',d => x(d)).attr('y',y1+14).attr('text-anchor','middle').text(d => AF.clk(d)).style('font-size','10px').style('fill',C.mut);
+  }
+  function nowLine(svg, x, y0, y1, key){
+    const ln = svg.append('line').attr('y1',y0-6).attr('y2',y1).style('stroke',C.acc).style('stroke-width',1.5);
+    const tx = svg.append('text').attr('y',y0-9).attr('text-anchor','middle').style('font-size','10px').style('fill',C.acc);
+    AF.subs[key] = t => { ln.attr('x1',x(t)).attr('x2',x(t)); tx.attr('x',x(t)).text(AF.clk(t)); };
+    AF.subs[key](AF.t);
+  }
+
+  dash.draw('gantt', el => {
+    const ix = AF.idx(); const P = ix.status==='ok' ? ix.byPol[AF[AF.side]] : null;
+    if(!P){ delete AF.subs.gantt; el.textContent = '—'; return; }
+    el.textContent = '';
+    const fl = P.flights.filter(f => f.in_block!=null);
+    const W = Math.max(340, el.clientWidth), m = {l:62, r:12, t:22, b:24}, rh = 18, H = m.t + m.b + fl.length*rh;
+    const x = d3.scaleLinear().domain([0, ix.tEnd]).range([m.l, W-m.r]);
+    const svg = d3.select(el).append('svg').attr('viewBox','0 0 '+W+' '+H).attr('width','100%').style('display','block')
+      .attr('role','img').attr('aria-label','Turnaround Gantt chart by aircraft for '+AF.POL[AF[AF.side]]);
+    for(const d of ix.dis) svg.append('rect').attr('x',x(d.start)).attr('y',m.t).attr('width',Math.max(0,x(d.end)-x(d.start))).attr('height',H-m.t-m.b).style('fill', d.kind==='restriction' ? 'rgba(255,107,107,.12)' : 'rgba(242,184,75,.09)');
+    timeAxis(svg, x, ix.tEnd, m.t, H-m.b, W);
+    const tip = tooltip(el);
+    fl.forEach((f,i) => {
+      const y = m.t + i*rh, T = P.tasks[f.ac] || {};
+      svg.append('text').attr('x',4).attr('y',y+12).text(f.flight).style('font-size','10.5px').style('fill',C.fg);
+      svg.append('rect').attr('x',x(f.in_block)).attr('y',y+2).attr('width',Math.max(1, x(f.off_block==null ? ix.tEnd : f.off_block)-x(f.in_block))).attr('height',rh-4).attr('rx',2).style('fill','#14243d');
+      for(const tn of AF.TASKS){
+        const tr = T[tn]; if(!tr || tr.start==null) continue;
+        if(tr.eligible_t!=null && tr.assign_t!=null && tr.assign_t-tr.eligible_t > 0.2)
+          svg.append('line').attr('x1',x(tr.eligible_t)).attr('x2',x(tr.assign_t)).attr('y1',y+rh/2).attr('y2',y+rh/2).style('stroke',C.warn).style('stroke-width',2).style('stroke-dasharray','2 2');
+        svg.append('line').attr('x1',x(tr.assign_t)).attr('x2',x(tr.start)).attr('y1',y+rh/2).attr('y2',y+rh/2).style('stroke',AF.RCOL[tr.resource]).style('stroke-width',1).style('opacity',0.8);
+        const wait = (tr.eligible_t!=null && tr.assign_t!=null) ? Math.round(tr.assign_t-tr.eligible_t) : 0;
+        svg.append('rect').attr('x',x(tr.start)).attr('y',y+4).attr('width',Math.max(1.5, x(tr.end==null ? ix.tEnd : tr.end)-x(tr.start))).attr('height',rh-8).attr('rx',1.5).style('fill',AF.RCOL[tr.resource])
+          .on('mousemove', ev => tip.show(ev, f.flight+' · '+AF.TLABEL[tn]+' · '+tr.unit+' · '+AF.clk(tr.start)+'–'+AF.clk(tr.end)+' · waited '+wait+' min for a crew'))
+          .on('mouseleave', () => tip.hide());
+      }
+      svg.append('line').attr('x1',x(f.sched_out)).attr('x2',x(f.sched_out)).attr('y1',y+1).attr('y2',y+rh-1).style('stroke',C.fg).style('stroke-width',1.5);
+      if(f.off_block!=null) svg.append('circle').attr('cx',x(f.off_block)).attr('cy',y+rh/2).attr('r',3.5).style('fill', f.dep_delay>=15 ? C.bad : C.ok)
+        .on('mousemove', ev => tip.show(ev, f.flight+' off-block '+AF.clk(f.off_block)+' · scheduled '+AF.clk(f.sched_out)+' · delay '+Math.round(f.dep_delay)+' min')).on('mouseleave', () => tip.hide());
+    });
+    nowLine(svg, x, m.t, H-m.b, 'gantt');
+  });
+
+  dash.draw('units', el => {
+    const ix = AF.idx(); const P = ix.status==='ok' ? ix.byPol[AF[AF.side]] : null;
+    if(!P){ delete AF.subs.units; el.textContent = '—'; return; }
+    el.textContent = '';
+    const W = Math.max(340, el.clientWidth), m = {l:84, r:12, t:22, b:24}, rh = 16, H = m.t + m.b + ix.units.length*rh;
+    const x = d3.scaleLinear().domain([0, ix.tEnd]).range([m.l, W-m.r]);
+    const svg = d3.select(el).append('svg').attr('viewBox','0 0 '+W+' '+H).attr('width','100%').style('display','block')
+      .attr('role','img').attr('aria-label','Timeline of each ground crew and vehicle for '+AF.POL[AF[AF.side]]);
+    timeAxis(svg, x, ix.tEnd, m.t, H-m.b, W);
+    const tip = tooltip(el);
+    ix.units.forEach((u,i) => {
+      const y = m.t + i*rh;
+      svg.append('text').attr('x',4).attr('y',y+11).text(u.uid).style('font-size','10px').style('fill',AF.RCOL[u.rtype]);
+      for(const [a,b] of (P.outages[u.uid] || [])) svg.append('rect').attr('x',x(a)).attr('y',y+1).attr('width',Math.max(1, x(Math.min(b, ix.tEnd))-x(a))).attr('height',rh-2).style('fill','rgba(255,107,107,.25)');
+      for(const tr of (P.units[u.uid] || [])){
+        if(tr.start!=null) svg.append('line').attr('x1',x(tr.assign_t)).attr('x2',x(tr.start)).attr('y1',y+rh/2).attr('y2',y+rh/2).style('stroke',AF.RCOL[u.rtype]).style('opacity',0.7);
+        if(tr.start==null) continue;
+        const fl = P.flights.find(f => f.ac===tr.ac);
+        svg.append('rect').attr('x',x(tr.start)).attr('y',y+3).attr('width',Math.max(1.5, x(tr.end==null ? ix.tEnd : tr.end)-x(tr.start))).attr('height',rh-6).attr('rx',1.5).style('fill',AF.RCOL[u.rtype])
+          .on('mousemove', ev => tip.show(ev, u.uid+' · '+AF.TLABEL[tr.task]+' for '+(fl ? fl.flight : '')+' at G'+(tr.gate+1)+' · '+AF.clk(tr.start)+'–'+AF.clk(tr.end)))
+          .on('mouseleave', () => tip.hide());
+      }
+    });
+    nowLine(svg, x, m.t, H-m.b, 'units');
+  });
+
+  dash.draw('utilBody', tb => {
+    const g = dash.data('replay_kpis');
+    if(g.status!=='ok'){ tb.replaceChildren(); return; }
+    const rows = [AF.A, AF.B].map(p => g.data.find(r => r.scenario===AF.scenario && r.policy===p));
+    tb.replaceChildren(...AF.RT.map(r => {
+      const tr = document.createElement('tr'); const td0 = document.createElement('td'); td0.textContent = r; tr.append(td0);
+      for(const row of rows){
+        const td = document.createElement('td'); td.className = 'num'; const f = 'util_'+r+'_pct';
+        if(row && row[f]!=null){ const s = document.createElement('span'); s.dataset.source='replay_kpis'; s.dataset.field=f; s.dataset.where=AF.where({key:row.key}); s.textContent = String(row[f]); td.append(s); }
+        else td.textContent = '—';
+        tr.append(td);
+      }
+      return tr;
+    }));
+  });
+
+  dash.draw('boardBody', tb => {
+    const ix = AF.idx(); const P = ix.status==='ok' ? ix.byPol[AF[AF.side]] : null;
+    if(!P){ tb.replaceChildren(); delete AF.subs.board; return; }
+    const cols = ['flight','category','gate_no','sched_in_clock','arrival_clock','in_block_clock','sched_out_clock','off_block_clock','delay_min'];
+    const stat = [];
+    const rows = P.flights.slice().sort((a,b) => a.sched_out-b.sched_out);
+    tb.replaceChildren(...rows.map(f => {
+      const tr = document.createElement('tr'); tr.dataset.key = f.key;
+      for(const c of cols){
+        const td = document.createElement('td'); td.textContent = f[c]==null ? '—' : String(f[c]);
+        if(c==='gate_no' || c==='delay_min') td.className = 'num' + (c==='delay_min' && f[c]>=15 ? ' late' : '');
+        tr.append(td);
+      }
+      const st = document.createElement('td'); stat.push([st,f]); tr.append(st);
+      const pv = document.createElement('td'); const tg = document.createElement('span'); tg.className='tag'; tg.textContent = f.provenance; pv.append(tg); tr.append(pv);
+      return tr;
+    }));
+    let last = null;
+    const render = t => {
+      const mm = Math.floor(t); if(mm===last) return; last = mm;
+      for(const [td,f] of stat){
+        let s, c = '';
+        if(t < f.arrival) s = 'Inbound';
+        else if(f.in_block==null || t < f.in_block){ s = 'Holding for gate'; c = 'warnc'; }
+        else if(f.off_block!=null && t >= f.off_block){ s = 'Departed'; c = f.dep_delay>=15 ? 'late' : 'okc'; }
+        else if(f.ready!=null && t >= f.ready){ s = t >= f.sched_out ? 'Ready · awaiting pushback' : 'Ready'; c = 'okc'; }
+        else { s = t >= f.sched_out ? 'Turnaround · past STD' : 'Turnaround'; c = t >= f.sched_out ? 'late' : ''; }
+        td.textContent = s; td.className = c;
+      }
+    };
+    AF.subs.board = render; render(AF.t);
+  });
+})();
+</script>
+
+<script>
+(function(){
+  const AF = window.AF, C = AF.C;
+  dash.draw('snapshot', el => {
+    const g = dash.data('assignment_snapshots');
+    if(g.status!=='ok'){ el.textContent = '—'; return; }
+    const rows = g.data.filter(r => r.scenario===AF.scenario);
+    el.replaceChildren();
+    if(!rows.length){ const p = document.createElement('p'); p.className='af-note'; p.textContent = 'No decision moment with several competing tasks was recorded for this scenario.'; el.append(p); return; }
+    const snaps = [...new Set(rows.map(r => r.snapshot))].sort((a,b) => a-b);
+    if(!snaps.includes(AF.snap)) AF.snap = snaps[0];
+    const bar = document.createElement('div'); bar.className = 'af-snapbtns';
+    for(const s of snaps){
+      const r0 = rows.find(r => r.snapshot===s);
+      const b = document.createElement('button'); b.type='button'; b.className = 'af-btn' + (s===AF.snap ? ' on' : ''); b.textContent = r0.clock+' · '+r0.rtype;
+      b.addEventListener('click', () => { AF.snap = s; dash.draw('snapshot'); });
+      bar.append(b);
+    }
+    el.append(bar);
+    const cur = rows.filter(r => r.snapshot===AF.snap);
+    const cols = [...new Map(cur.map(r => [r.col, r])).values()].sort((a,b) => a.col-b.col);
+    const rws = [...new Map(cur.map(r => [r.row, r])).values()].sort((a,b) => a.row-b.row);
+    const wrap = document.createElement('div'); wrap.className = 'af-table-wrap';
+    const tbl = document.createElement('table'); tbl.className = 'af-matrix';
+    const hr = tbl.createTHead().insertRow();
+    const h0 = document.createElement('th'); h0.textContent = 'Task ↓ · unit slot →'; hr.append(h0);
+    for(const c of cols){ const th = document.createElement('th'); th.className='num'; th.textContent = c.unit + (c.unit_free_now ? ' (free now)' : ' (busy to '+c.avail_clock+')'); hr.append(th); }
+    const tb = tbl.createTBody();
+    for(const r of rws){
+      const tr = tb.insertRow(); const td0 = tr.insertCell();
+      td0.textContent = r.flight+' '+(AF.TLABEL[r.task]||r.task)+' · '+(r.task_eligible_now ? 'ready now' : 'predicted '+r.eligible_clock);
+      for(const c of cols){
+        const cell = cur.find(x => x.row===r.row && x.col===c.col);
+        const td = tr.insertCell(); td.className = 'num' + (cell && cell.chosen ? ' chosen' : '');
+        if(cell){ const s = document.createElement('span'); s.dataset.source='assignment_snapshots'; s.dataset.field='cost_display'; s.dataset.where=AF.where({scenario:AF.scenario, snapshot:AF.snap, row:r.row, col:c.col}); s.textContent = String(cell.cost_display); td.append(s); }
+      }
+    }
+    wrap.append(tbl); el.append(wrap);
+    const p = document.createElement('p'); p.className = 'af-note';
+    p.textContent = 'Highlighted cells are the optimal assignment found by the Hungarian algorithm at this moment. A chosen "busy" column means the task waits for that unit; a chosen "free now" column on a predicted task means the unit is held for it.';
+    el.append(p);
+  });
+
+  dash.draw('declog', ul => {
+    const g = dash.data('decision_notes');
+    if(g.status!=='ok'){ ul.replaceChildren(); delete AF.subs.declog; return; }
+    const rows = g.data.filter(r => r.scenario===AF.scenario).sort((a,b) => a.t-b.t);
+    let lastN = -1;
+    const render = t => {
+      let n = 0; while(n < rows.length && rows[n].t <= t) n++;
+      if(n===lastN) return; lastN = n;
+      const shown = rows.slice(Math.max(0, n-14), n).reverse();
+      if(!shown.length){ const li = document.createElement('li'); li.className='af-note'; li.textContent = 'No decisions yet at this replay time. Press Play or drag the timeline.'; ul.replaceChildren(li); return; }
+      ul.replaceChildren(...shown.map(r => {
+        const li = document.createElement('li');
+        const head = document.createElement('div'); head.className = 'af-mono';
+        head.textContent = r.clock+'  '+(AF.TLABEL[r.task]||r.task)+' for '+r.flight+' → '+r.unit;
+        const why = document.createElement('div'); why.className = 'af-note';
+        const s = r.slack_min;
+        why.textContent = (s < 0 ? 'Estimated '+(-s)+' min behind the latest start for an on-time departure' : 'Estimated '+s+' min of slack before it would delay departure')
+          + ' · '+r.candidates+' candidate task(s), '+r.free_units+' free unit(s) · cost '+r.cost_0dp
+          + (r.next_best_0dp!=null ? ' vs next-best option '+r.next_best_0dp : '')
+          + ' · delay weight $'+r.delay_cost_per_min+'/min';
+        li.append(head, why); return li;
+      }));
+    };
+    AF.subs.declog = render; render(AF.t);
+  });
+})();
+</script>
+
+<script>
+(function(){
+  const AF = window.AF, C = AF.C;
+  const POLS = ['2_least_slack_rule','3_opt_historical_mean','4_opt_ml_predictions'];
+
+  dash.draw('resultsLead', el => {
+    const s = dash.data('summary_counts');
+    if(s.status!=='ok' || !s.data || !s.data.length){ el.textContent = '—'; return; }
+    const r = s.data[0];
+    el.replaceChildren();
+    const t = x => el.append(document.createTextNode(x));
+    const b = f => { const e = document.createElement('b'); e.dataset.source='summary_counts'; e.dataset.field=f; e.dataset.row='0'; e.textContent = String(r[f]); el.append(e); };
+    t('Across 30 paired seeds per scenario, '); b('vs_fcfs_below_zero'); t(' of '); b('vs_fcfs_total');
+    t(' policy-versus-FCFS comparisons lowered estimated delay cost with a 95% interval entirely below zero. ML predictions versus historical averages: '); b('ml_excludes_zero'); t(' of '); b('ml_total');
+    t(' scenarios show a difference whose interval excludes zero. In this simulator, smarter dispatch matters; better duration predictions barely do.');
+  });
+
+  dash.draw('effects', el => {
+    const g = dash.data('paired_results');
+    if(g.status!=='ok'){ el.textContent = '—'; return; }
+    const rows = g.data.filter(r => r.metric==='total_cost' && r.baseline==='1_fcfs_standard' && POLS.includes(r.policy));
+    if(!rows.length){ el.textContent = '—'; return; }
+    el.textContent = '';
+    const W = Math.max(340, el.clientWidth), labW = Math.min(150, W*0.3), m = {l:labW, r:62, t:8, b:30}, band = 50;
+    const H = m.t + m.b + AF.ORDER.length*band;
+    const lo = d3.min(rows, r => r.pct_lo_2dp), hi = d3.max(rows, r => r.pct_hi_2dp);
+    const x = d3.scaleLinear().domain([Math.min(lo,0)-0.5, Math.max(hi,0)+0.5]).nice().range([m.l, W-m.r]);
+    const svg = d3.select(el).append('svg').attr('viewBox','0 0 '+W+' '+H).attr('width','100%').style('display','block')
+      .attr('role','img').attr('aria-label','Percent change in estimated delay cost versus conventional FCFS, by scenario and policy, with 95% confidence intervals');
+    const ticks = x.ticks(W < 560 ? 4 : 8);
+    svg.append('g').selectAll('line').data(ticks).join('line').attr('x1',d => x(d)).attr('x2',d => x(d)).attr('y1',m.t).attr('y2',H-m.b).style('stroke','#162740');
+    svg.append('g').selectAll('text').data(ticks).join('text').attr('x',d => x(d)).attr('y',H-m.b+16).attr('text-anchor','middle').text(d => d+'%').style('font-size','10px').style('fill',C.mut);
+    svg.append('line').attr('x1',x(0)).attr('x2',x(0)).attr('y1',m.t).attr('y2',H-m.b).style('stroke',C.fg).style('stroke-dasharray','3 3');
+    svg.append('text').attr('x',x(0)+4).attr('y',H-4).text('no change vs FCFS').style('font-size','10px').style('fill',C.mut);
+    const tip = d3.select(el).append('div').attr('class','af-tip').style('display','none');
+    AF.ORDER.forEach((sc,i) => {
+      const y0 = m.t + i*band;
+      svg.append('text').attr('x',4).attr('y',y0+band/2+4).text(AF.SHORT[sc]).style('font-size','11.5px').style('fill',C.fg);
+      POLS.forEach((p,j) => {
+        const r = rows.find(z => z.scenario===sc && z.policy===p); if(!r) return;
+        const y = y0 + 12 + j*13;
+        svg.append('line').attr('x1',x(r.pct_lo_2dp)).attr('x2',x(r.pct_hi_2dp)).attr('y1',y).attr('y2',y).style('stroke',AF.PCOL[p]).style('stroke-width',1.6);
+        svg.append('circle').attr('cx',x(r.pct_diff_2dp)).attr('cy',y).attr('r',4).style('fill',AF.PCOL[p])
+          .on('mousemove', ev => { const b = el.getBoundingClientRect(); tip.style('display',null).text(AF.SHORT[sc]+' · '+AF.POL[p]+': '+AF.signed(r.pct_diff_2dp)+'% (95% CI '+AF.signed(r.pct_lo_2dp)+'% to '+AF.signed(r.pct_hi_2dp)+'%) · cheaper on '+r.share_better_pct+'% of seeds'); const tw = tip.node().offsetWidth; let lx = ev.clientX-b.left+12; if(lx+tw > b.width) lx = ev.clientX-b.left-tw-12; tip.style('left',Math.max(0,lx)+'px').style('top',(ev.clientY-b.top+12)+'px'); })
+          .on('mouseleave', () => tip.style('display','none'));
+        svg.append('text').attr('x',x(Math.max(r.pct_hi_2dp, 0))+5).attr('y',y+3.5).text(AF.signed(r.pct_diff_2dp)+'%').style('font-size','10px').style('fill',AF.PCOL[p]);
+      });
+    });
+  });
+
+  function table(tb, source, filter, cols, sort){
+    const g = dash.data(source);
+    if(g.status!=='ok'){ tb.replaceChildren(); return; }
+    const rows = g.data.filter(filter).sort(sort);
+    tb.replaceChildren(...rows.map(r => {
+      const tr = document.createElement('tr'); tr.dataset.key = r.key || r.estimator;
+      for(const [c,num] of cols){ const td = document.createElement('td'); td.textContent = r[c]==null ? '—' : String(r[c]); if(num) td.className = 'num'; tr.append(td); }
+      return tr;
+    }));
+  }
+  const ord = (a,b) => AF.ORDER.indexOf(a.scenario)-AF.ORDER.indexOf(b.scenario);
+  dash.draw('mlBody', tb => table(tb, 'paired_results',
+    r => r.metric==='total_cost' && r.baseline==='3_opt_historical_mean' && r.policy==='4_opt_ml_predictions',
+    [['scenario_label',0],['pct_diff_2dp',1],['pct_lo_2dp',1],['pct_hi_2dp',1],['crosses_zero_text',0],['share_better_pct',1]], ord));
+  dash.draw('pmBody', tb => table(tb, 'policy_means', () => true,
+    [['scenario_label',0],['policy_label',0],['on_time_pct_1dp',1],['total_delay_min_0dp',1],['total_cost_0dp',1],['mean_turnaround_1dp',1],['runtime_ms',1]],
+    (a,b) => ord(a,b) || a.policy.localeCompare(b.policy)));
+  dash.draw('mbBody', tb => table(tb, 'model_b', () => true,
+    [['estimator',0],['MAE_min_2dp',1],['RMSE_min_2dp',1],['MedAE_min_2dp',1],['bias_min_2dp',1],['pi80_coverage_2dp',1]], () => 0));
+})();
+</script>

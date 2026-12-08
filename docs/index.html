@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroFlow AI · Turnaround probability and scheduling</title>
+<style>
+:root{--bg:#0a1424;--panel:#0f1c31;--panel2:#13233d;--line:#1f3352;--grid:#1a2c48;--fg:#dbe6f5;--mut:#8ca2c2;--acc:#4cc3ff;
+  --ok:#3ecf8e;--warn:#f2b84b;--bad:#ff6b6b;--sim:#ff8a5b;
+  --c-conv:#e76624;--c-opt:#338ced;--c-ml:#00a888;--c-obs:#9fb2cc;--c-neutral:#5d7598}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--acc)}
+header{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0;font-weight:600}
+nav{display:flex;gap:6px}
+nav a{color:var(--fg);text-decoration:none;border:1px solid var(--line);border-radius:4px;padding:4px 10px;background:var(--panel2)}
+nav a.on{border-color:var(--acc);background:#123a55}
+#livestrip{color:var(--mut);font-size:12px}
+#livestrip b{color:var(--fg)}
+.layout{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px;padding:14px 18px;align-items:start}
+@media (max-width:1000px){.layout{grid-template-columns:1fr}}
+aside{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;min-width:0}
+.content{display:flex;flex-direction:column;gap:14px;min-width:0}
+h2{font-size:15px;margin:0 0 4px;font-weight:600;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+h3{font-size:12.5px;margin:12px 0 6px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+p{margin:4px 0 8px}
+.note{color:var(--mut);font-size:12px}
+.tag{font:600 10px ui-monospace,Menlo,monospace;letter-spacing:.04em;padding:1px 6px;border-radius:3px;border:1px solid;white-space:nowrap}
+.t-prob{color:#f6a77c;border-color:#6b3a24}.t-opt{color:#7db6f5;border-color:#1f4a7a}.t-ml{color:#4fd1b5;border-color:#155c4c}
+.t-obs{color:var(--ok);border-color:#1f6b4b}.t-inf{color:var(--warn);border-color:#5a4620}.t-sim{color:var(--sim);border-color:#6b3a24}.t-asm{color:var(--mut);border-color:var(--line)}
+.techs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.tech{border:1px solid var(--line);border-radius:5px;padding:8px 10px;background:var(--panel2)}
+.tech b{display:block;margin:4px 0 2px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+.tile{border:1px solid var(--line);border-radius:5px;padding:7px 9px;background:var(--panel2)}
+.tile .k{color:var(--mut);font-size:11.5px}
+.tile .v{font:600 18px/1.25 ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.tile .s{color:var(--mut);font-size:11px}
+.row2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}
+@media (max-width:1200px){.row2{grid-template-columns:1fr}}
+.minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:700px){.minis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mini{border:1px solid var(--line);border-radius:4px;padding:4px 6px;background:var(--panel2)}
+.mini .t{font-size:11.5px;display:flex;justify-content:space-between;gap:6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--mut);font-size:12px;margin:2px 0 4px}
+.sw{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.swl{display:inline-block;width:16px;border-top:2px dashed var(--fg);margin-right:5px;vertical-align:3px}
+table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+th{color:var(--mut);font-weight:500;text-align:left;border-bottom:1px solid var(--line);padding:4px 6px;white-space:nowrap}
+td{border-bottom:1px solid #16273f;padding:4px 6px}
+.num{text-align:right;white-space:nowrap}
+details{margin-top:6px}
+summary{cursor:pointer;color:var(--mut);font-size:12px}
+.scroll{max-height:260px;overflow:auto}
+/* controls */
+.ctl{display:grid;grid-template-columns:1fr 64px;gap:2px 8px;align-items:center;margin:5px 0}
+.ctl label{font-size:12px}
+.ctl output{font:600 12px ui-monospace,Menlo,monospace;text-align:right}
+.ctl input[type=range]{grid-column:1/3;width:100%;accent-color:var(--acc)}
+input[type=number],select{background:#0b1830;color:var(--fg);border:1px solid var(--line);border-radius:3px;padding:2px 4px;font:12px ui-monospace,Menlo,monospace;width:100%}
+input.bad{border-color:var(--bad);background:#2a1214}
+.tasks td{padding:2px 3px}
+.tasks input{width:46px}
+button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:5px 10px;cursor:pointer;font:inherit}
+button.primary{border-color:var(--acc);background:#123a55;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#progress{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin:6px 0}
+#progress div{height:100%;width:0;background:var(--acc)}
+#status{font-size:12px;color:var(--mut)}
+.err{color:var(--bad)}
+#tip{position:fixed;pointer-events:none;z-index:50;background:#0b1830;border:1px solid var(--acc);border-radius:4px;padding:5px 8px;font-size:12px;display:none;max-width:280px}
+svg text{fill:var(--mut);font:11px system-ui,-apple-system,sans-serif}
+svg .lbl{fill:var(--fg)}
+.callout{border-left:3px solid var(--acc);padding:6px 10px;background:var(--panel2);border-radius:0 4px 4px 0;margin:8px 0}
+.obs-tabs{display:flex;gap:6px;margin:6px 0}
+.obs-tabs button.on{border-color:var(--acc);background:#123a55}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>AeroFlow AI · Turnaround probability and scheduling</h1>
+    <div class="note">Boston Logan · SCHM 3310 · Monte Carlo model following Professor Huq's guidance</div>
+  </div>
+  <nav aria-label="Pages"><a href="/">Live Logan map</a><a class="on" href="/montecarlo" aria-current="page">Monte Carlo and scheduling</a></nav>
+  <div id="livestrip">Live tracker: checking…</div>
+</header>
+
+<div class="layout">
+<aside class="card" aria-label="Model controls">
+  <h2>Controls</h2>
+  <p class="note">Change anything and the page re-runs. Every value here is an <span class="tag t-asm">ASSUMPTION</span> you can edit.</p>
+  <div class="ctl"><label for="runs">Monte Carlo runs</label><span></span>
+    <select id="runs" style="grid-column:1/3"><option value="10000" selected>10,000</option><option value="20000">20,000</option><option value="50000">50,000</option></select></div>
+  <div class="ctl"><label for="seed">Random seed</label><input id="seed" type="number" value="1" min="1" step="1"></div>
+  <div class="btns"><button class="primary" id="run">Run simulation</button><button id="reset">Reset all</button></div>
+  <div id="progress" aria-hidden="true"><div></div></div>
+  <div id="status" role="status">Ready.</div>
+
+  <h3>Schedule</h3>
+  <div class="ctl"><label for="schedTurn">Scheduled turnaround (in-block to pushback), min</label><output id="o-schedTurn"></output>
+    <input id="schedTurn" type="range" min="30" max="120" step="1"></div>
+  <button id="useReal" disabled title="Needs a history report">Use real Logan ground time</button>
+  <div class="note" id="useRealNote"></div>
+
+  <h3>Task durations (minutes)</h3>
+  <p class="note">Triangular: min, most likely, max, for a reference flight of 153 passengers and 122 bags.</p>
+  <table class="tasks"><thead><tr><th>Task</th><th>Min</th><th>Likely</th><th>Max</th></tr></thead><tbody id="taskRows"></tbody></table>
+
+  <h3>Staffing</h3><div id="staff"></div>
+  <h3>Equipment available</h3><div id="equip"></div>
+  <h3>Pier and disruptions</h3><div id="disr"></div>
+</aside>
+
+<div class="content">
+  <section class="card" aria-labelledby="h-intro">
+    <h2 id="h-intro">What this page does, and which technique is which</h2>
+    <p>One aircraft turnaround is nine ground tasks. Each task time is uncertain, so it is drawn from a triangular distribution (min, most likely, max) as a stand-in for a Beta distribution. The page draws them many thousands of times and builds up three models: the professor's sequential baseline, a parallel version, and a busy pier with limited crews and two ways of scheduling them.</p>
+    <div class="techs">
+      <div class="tech"><span class="tag t-prob">PROBABILITY</span><b>Monte Carlo simulation</b><span class="note">Random draws from the triangular distributions, repeated ≥10,000 times, to estimate means, variances, intervals and delay probabilities. Not machine learning.</span></div>
+      <div class="tech"><span class="tag t-opt">OPTIMIZATION</span><b>Hungarian algorithm + constraints</b><span class="note">Assigns free crews and vehicles to waiting tasks at each decision moment, respecting task order, crew numbers and no pushback before schedule. Not machine learning.</span></div>
+      <div class="tech"><span class="tag t-ml">MACHINE LEARNING</span><b>Linear regression</b><span class="note">The one predictive part: estimates each task's duration from passengers and bags. Trained on simulated aircraft, so it learns this model's assumptions, not Logan's.</span></div>
+      <div class="tech"><span class="tag t-obs">OBSERVED</span><b>Real Logan aircraft</b><span class="note">Positions from OpenSky ADS-B. Landing and takeoff times are <span class="tag t-inf">INFERRED</span>. Task durations are never observed: they are <span class="tag t-sim">SIMULATED</span>.</span></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-s1">
+    <h2 id="h-s1">1 · Professor's baseline: tasks one after another <span class="tag t-prob">PROBABILITY</span> <span class="tag t-sim">SIMULATED</span></h2>
+    <p>T = X<sub>1</sub> + X<sub>2</sub> + … + X<sub>9</sub>, each X<sub>i</sub> ~ Triangular(a<sub>i</sub>, c<sub>i</sub>, b<sub>i</sub>), independent. Formula: E[T] = Σ (a+b+c)/3 and Var[T] = Σ (a²+b²+c²−ab−ac−bc)/18. By the central limit theorem, T is approximately normal.</p>
+    <div class="tiles" id="s1tiles"></div>
+    <div class="row2">
+      <div><div class="legend" id="s1legend"></div><div id="s1hist"></div>
+        <details><summary>Table view</summary><div class="scroll" id="s1table"></div></details></div>
+      <div><h3 style="margin-top:0">Each task: simulated draws vs the triangular shape</h3><div class="minis" id="s1minis"></div>
+        <details><summary>Table view</summary><div id="s1tasktable"></div></details></div>
+    </div>
+    <div class="callout note" id="s1read"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-s2">
+    <h2 id="h-s2">2 · Extension: parallel tasks with dependencies <span class="tag t-prob">PROBABILITY</span> <span class="tag t-sim">SIMULATED</span></h2>
+    <p>On a real ramp, fuelling, baggage and cleaning overlap. Each task starts when the tasks it depends on are finished, so the turnaround is the <b>longest chain</b> through the graph (the critical path). Same random draws as section 1, and crews are unlimited here.</p>
+    <div class="tiles" id="s2tiles"></div>
+    <div class="row2">
+      <div><div class="legend" id="s2legend"></div><div id="s2hist"></div>
+        <details><summary>Table view</summary><div class="scroll" id="s2table"></div></details></div>
+      <div><h3 style="margin-top:0">Dependency graph and how often each task is on the critical path</h3><div id="s2dag"></div><div id="s2crit"></div>
+        <details><summary>Table view</summary><div id="s2crittable"></div></details></div>
+    </div>
+    <div class="callout note" id="s2read"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-s3">
+    <h2 id="h-s3">3 · A busy pier: limited crews, conventional vs optimized scheduling <span class="tag t-opt">OPTIMIZATION</span> <span class="tag t-ml">ML</span> <span class="tag t-sim">SIMULATED</span></h2>
+    <p id="s3intro"></p>
+    <div class="tiles" id="s3tiles"></div>
+    <div class="row2">
+      <div><h3 style="margin-top:0">Departure delay per bank (mean, 95% confidence interval)</h3><div class="legend" id="s3legend"></div><div id="s3bars"></div>
+        <h3>Minutes saved per bank vs conventional, run by run (same draws)</h3><div id="s3diff"></div>
+        <details><summary>Table view</summary><div id="s3table"></div></details></div>
+      <div><h3 style="margin-top:0">One example run: who did what, when</h3>
+        <div class="ctl" style="grid-template-columns:auto 90px auto;justify-content:start;gap:8px"><label for="exRun">Run number</label><input id="exRun" type="number" min="1" value="1" step="1"><span class="note" id="exNote"></span></div>
+        <div id="s3gantt"></div>
+        <p class="note">Bars are shared-crew tasks; thin grey bars are the aircraft's own gate tasks (deplane, board). ▼ marks the scheduled departure.</p></div>
+    </div>
+    <div class="callout note" id="s3read"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-s4">
+    <h2 id="h-s4">4 · The machine-learning part: predicting task durations <span class="tag t-ml">MACHINE LEARNING</span></h2>
+    <p>The optimizer needs an estimate of how long each remaining task will take. "Optimized" uses the triangular mean (pure maths). "Optimized + ML" uses a linear regression on passengers and bags, trained on <span id="mlN"></span> simulated aircraft and scored on a separate held-out set.</p>
+    <div class="tiles" id="s4tiles"></div>
+    <div class="scroll" id="s4table"></div>
+    <div class="callout note" id="s4read"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-s5">
+    <h2 id="h-s5">5 · Observed at Logan: real ground times <span class="tag t-obs">OBSERVED</span> <span class="tag t-inf">INFERRED</span></h2>
+    <div id="s5body"><p class="note">Loading…</p></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-s6">
+    <h2 id="h-s6">Limitations, stated plainly</h2>
+    <ul class="note" id="limits">
+      <li>Task durations are placeholder assumptions (from the project's task model), not measured at Logan. Replace them with values from aircraft airport-planning documents or published turnaround studies.</li>
+      <li>The sum of independent triangular tasks is only approximately normal (central limit theorem), and only describes tasks done one after another. With parallel tasks the turnaround is a maximum over chains, which skews late.</li>
+      <li>The optimizer re-solves an assignment problem at each decision moment (a rolling, greedy optimization). It is not a globally optimal schedule.</li>
+      <li>All delay and cost figures are simulated estimates for a model pier, not measured savings at Logan. The cost per delay minute is an editable assumption.</li>
+      <li>The regression is trained on simulated aircraft, so it can only learn the assumptions built into this model.</li>
+      <li>Real flights leave on their airline's schedule. The simulation never claims to be faster than Logan's real crews.</li>
+    </ul>
+  </section>
+</div>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>window.AEROFLOW_STATIC = true; window.AEROFLOW_REPO = "https://github.com/swaggy1234/aeroflow-ai";</script>
+<script src="mc_engine.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f1 = v => v == null || !isFinite(v) ? '—' : (+v).toFixed(1);
+const f2 = v => v == null || !isFinite(v) ? '—' : (+v).toFixed(2);
+const pct = (v, d = 1) => v == null || !isFinite(v) ? '—' : (100 * v).toFixed(d) + '%';
+const sgn = (v, d = 1) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
+const money = v => (v < 0 ? '−$' : '$') + Math.round(Math.abs(v)).toLocaleString('en-US');
+const COL = { conv: '#e76624', opt: '#338ced', ml: '#00a888', obs: '#9fb2cc', neutral: '#5d7598', fg: '#dbe6f5', grid: '#1a2c48', line: '#2a4166' };
+const POL = { fcfs: { name: 'Conventional (first come, first served)', short: 'Conventional', color: COL.conv },
+              opt: { name: 'Optimized (Hungarian, maths estimates)', short: 'Optimized', color: COL.opt },
+              optml: { name: 'Optimized + ML estimates', short: 'Optimized + ML', color: COL.ml } };
+
+// ------------------------------------------------------------------ state and controls
+let TASKS = MC.clone(MC.DEFAULT_TASKS), CFG = MC.clone(MC.DEFAULT_CONFIG);
+CFG.costPerMin = 100;
+const SLIDERS = {
+  staff: [['baggage', 'Baggage crews', 1, 8, 1], ['cleaning', 'Cleaning crews', 1, 8, 1], ['mechanic', 'Mechanics', 1, 8, 1]],
+  equip: [['fuel', 'Fuel trucks', 1, 8, 1], ['catering', 'Catering trucks', 1, 8, 1], ['tug', 'Pushback tugs', 1, 8, 1]],
+  disr: [['bankSize', 'Aircraft in the arrival bank', 2, 10, 1], ['spacing', 'Minutes between scheduled arrivals', 1, 15, 1],
+         ['lateMax', 'Late arrivals: up to N min late', 0, 45, 1], ['weather', 'Weather slowdown on every task', 0, 0.5, 0.05],
+         ['breakdownP', 'Chance a vehicle breaks down per task', 0, 0.3, 0.01], ['travelPerGate', 'Crew drive time per gate, min', 0, 4, 0.5],
+         ['costPerMin', 'Cost of one delay minute, $ (assumption)', 0, 300, 10]],
+};
+const fmtCtl = (k, v) => k === 'weather' ? '+' + Math.round(v * 100) + '%' : k === 'breakdownP' ? Math.round(v * 100) + '%' : k === 'costPerMin' ? '$' + v : String(v);
+function getCfg(k) { return k in CFG.resources ? CFG.resources[k] : CFG[k]; }
+function setCfg(k, v) { if (k in CFG.resources) CFG.resources[k] = v; else CFG[k] = v; }
+function buildControls() {
+  for (const group in SLIDERS) {
+    $(group).innerHTML = SLIDERS[group].map(([k, label, lo, hi, st]) =>
+      `<div class="ctl"><label for="c-${k}">${esc(label)}</label><output id="o-${k}"></output>
+       <input id="c-${k}" type="range" min="${lo}" max="${hi}" step="${st}" data-k="${k}"></div>`).join('');
+  }
+  document.querySelectorAll('aside input[type=range][data-k]').forEach(el => {
+    el.value = getCfg(el.dataset.k); $('o-' + el.dataset.k).textContent = fmtCtl(el.dataset.k, +el.value);
+    el.oninput = () => { setCfg(el.dataset.k, +el.value); $('o-' + el.dataset.k).textContent = fmtCtl(el.dataset.k, +el.value); schedule(); };
+  });
+  const st = $('schedTurn'); st.value = CFG.schedTurn; $('o-schedTurn').textContent = CFG.schedTurn;
+  st.oninput = () => { CFG.schedTurn = +st.value; $('o-schedTurn').textContent = st.value; schedule(); };
+  $('runs').value = String(CFG.runs); $('seed').value = CFG.seed;
+  $('runs').onchange = () => { CFG.runs = +$('runs').value; schedule(0); };
+  $('seed').onchange = () => { CFG.seed = Math.max(1, Math.round(+$('seed').value || 1)); schedule(0); };
+  $('taskRows').innerHTML = TASKS.map((t, i) => `<tr><td title="${esc(t.label)}${t.preds.length ? ' · after ' + esc(t.preds.join(', ')) : ''}">${esc(t.label)}</td>` +
+    ['min', 'mode', 'max'].map(f => `<td><input type="number" step="0.5" min="0" value="${t[f]}" data-i="${i}" data-f="${f}" aria-label="${esc(t.label)} ${f === 'mode' ? 'most likely' : f}"></td>`).join('') + '</tr>').join('');
+  document.querySelectorAll('#taskRows input').forEach(el => el.oninput = () => { TASKS[+el.dataset.i][el.dataset.f] = +el.value; schedule(); });
+}
+function validTasks() {
+  let ok = true;
+  document.querySelectorAll('#taskRows input').forEach(el => {
+    const t = TASKS[+el.dataset.i], bad = !(t.min >= 0 && t.min <= t.mode && t.mode <= t.max && isFinite(t.max));
+    el.classList.toggle('bad', bad); if (bad) ok = false;
+  });
+  return ok;
+}
+$('reset').onclick = () => { TASKS = MC.clone(MC.DEFAULT_TASKS); CFG = MC.clone(MC.DEFAULT_CONFIG); CFG.costPerMin = 100; buildControls(); schedule(0); };
+$('run').onclick = () => schedule(0);
+
+// ------------------------------------------------------------------ tooltip
+const tip = $('tip');
+document.addEventListener('mousemove', e => {
+  const el = e.target.closest && e.target.closest('[data-tip]');
+  if (!el) { tip.style.display = 'none'; return; }
+  tip.innerHTML = el.getAttribute('data-tip'); tip.style.display = 'block';
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+});
+
+// ------------------------------------------------------------------ chart helpers (inline SVG)
+function niceTicks(lo, hi, n) {
+  const span = hi - lo || 1, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) || 10 * mag;
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+function roundedTopRect(x, y, w, h, r) {           // bar with 4px rounded data end, square at the baseline
+  if (h <= 0 || w <= 0) return '';
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+/* Histogram of one or more series on a shared x axis, as % of runs per bin.
+   opts: {series:[{name,color,values}], bins, lo, hi, curves:[{name,fn,dash}], markers:[{x,label}], xLabel, aria, unit} */
+function histChart(opts) {
+  const W = 640, H = opts.height || 230, L = 44, R = 14, T = 14, B = 36;
+  let lo = opts.lo, hi = opts.hi;
+  if (lo == null) { lo = Infinity; hi = -Infinity; for (const s of opts.series) for (const v of s.values) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+  for (const m of opts.markers || []) { if (m.x < lo) lo = m.x - 1; if (m.x > hi) hi = m.x + 1; }
+  const bins = opts.bins || 50, w = (hi - lo) / bins || 1;
+  const hs = opts.series.map(s => MC.histogram(s.values, bins, lo, lo + w * bins));
+  let ymax = 0; hs.forEach(h => h.counts.forEach(c => { ymax = Math.max(ymax, 100 * c / h.n); }));
+  const curvePts = (opts.curves || []).map(c => { const pts = []; for (let i = 0; i <= 160; i++) { const x = lo + (hi - lo) * i / 160, y = 100 * c.fn(x) * w; pts.push([x, y]); ymax = Math.max(ymax, y); } return pts; });
+  ymax *= 1.08;
+  const X = v => L + (v - lo) / (hi - lo) * (W - L - R), Y = v => H - B - v / ymax * (H - T - B);
+  let s = '';
+  for (const t of niceTicks(0, ymax, 4)) s += `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="${COL.grid}"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end">${t}%</text>`;
+  for (const t of niceTicks(lo, hi, 8)) s += `<text x="${X(t)}" y="${H - B + 15}" text-anchor="middle">${t}</text>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="${COL.line}"/>`;
+  s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${esc(opts.xLabel || '')}</text>`;
+  const pw = (W - L - R) / bins, gap = 2;
+  hs.forEach((h, si) => {
+    const ser = opts.series[si], sub = hs.length > 1 ? (pw - gap) / hs.length : pw - gap;
+    h.counts.forEach((c, k) => {
+      if (!c) return;
+      const p = 100 * c / h.n, x = L + k * pw + gap / 2 + (hs.length > 1 ? si * sub : 0), y = Y(p);
+      const a = lo + k * w, b = a + w;
+      s += `<path d="${roundedTopRect(x, y, Math.max(1, sub), H - B - y, 2)}" fill="${ser.color}" data-tip="<b>${esc(ser.name)}</b><br>${a.toFixed(1)}–${b.toFixed(1)} ${esc(opts.unit || 'min')}: ${p.toFixed(1)}% of runs (${c.toLocaleString('en-US')})"/>`;
+    });
+  });
+  curvePts.forEach((pts, i) => {
+    const c = opts.curves[i];
+    s += `<path d="M${pts.map(([x, y]) => X(x).toFixed(1) + ',' + Y(y).toFixed(1)).join('L')}" fill="none" stroke="${c.color || COL.fg}" stroke-width="2" stroke-dasharray="${c.dash || '5 4'}"/>`;
+  });
+  for (const m of opts.markers || []) {
+    s += `<line x1="${X(m.x)}" x2="${X(m.x)}" y1="${T}" y2="${H - B}" stroke="${COL.fg}" stroke-width="1.5" stroke-dasharray="2 3"/>` +
+         `<text class="lbl" x="${X(m.x) + 5}" y="${T + 10}">${esc(m.label)}</text>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(opts.aria)}">${s}</svg>`;
+}
+function binTable(series, bins, lo, hi) {
+  const w = (hi - lo) / bins, hs = series.map(s => MC.histogram(s.values, bins, lo, hi));
+  let h = `<table><thead><tr><th>From</th><th>To</th>${series.map(s => `<th class="num">${esc(s.name)}</th>`).join('')}</tr></thead><tbody>`;
+  for (let k = 0; k < bins; k++) {
+    if (hs.every(x => !x.counts[k])) continue;
+    h += `<tr><td>${(lo + k * w).toFixed(1)}</td><td>${(lo + (k + 1) * w).toFixed(1)}</td>${hs.map(x => `<td class="num">${pct(x.counts[k] / x.n)}</td>`).join('')}</tr>`;
+  }
+  return h + '</tbody></table>';
+}
+const tile = (k, v, s, color) => `<div class="tile">${color ? `<span class="sw" style="background:${color}"></span>` : ''}<span class="k">${k}</span><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
+const legend = items => items.map(([name, color, dashed]) => dashed ? `<span><span class="swl"></span>${esc(name)}</span>` : `<span><span class="sw" style="background:${color}"></span>${esc(name)}</span>`).join('');
+
+// ------------------------------------------------------------------ sections 1 and 2
+function renderSingle(S) {
+  const a = S.analytic, q = S.seqStats, p = S.parStats, sched = CFG.schedTurn;
+  $('s1tiles').innerHTML =
+    tile('Expected turnaround, Monte Carlo', f1(q.mean) + ' min', `formula Σ means: ${f1(a.mean)} min`, COL.conv) +
+    tile('Variance', f1(q.variance) + ' min²', `formula Σ variances: ${f1(a.variance)}`) +
+    tile('Standard deviation', f2(q.sd) + ' min', `formula: ${f2(a.sd)} min`) +
+    tile('95% confidence interval of the mean', `${f1(q.ci95[0])}–${f1(q.ci95[1])}`, `n = ${q.n.toLocaleString('en-US')} runs`) +
+    tile('90% of turnarounds between', `${f1(q.p5)}–${f1(q.p95)}`, '5th to 95th percentile') +
+    tile(`P(turnaround > ${sched} min scheduled)`, pct(q.pOver), `normal approximation: ${pct(a.pOverNormal)}`);
+  $('s1legend').innerHTML = legend([['Sequential total, simulated', COL.conv], ['Normal curve from the formula', null, true]]);
+  const lo = Math.floor(q.min), hi = Math.ceil(q.max);
+  $('s1hist').innerHTML = histChart({ series: [{ name: 'Sequential total', color: COL.conv, values: S.seq }], lo, hi, bins: 48,
+    curves: [{ name: 'Normal', fn: x => MC.normPdf(x, a.mean, a.sd) }], markers: sched >= lo - 20 && sched <= hi + 20 ? [{ x: sched, label: `scheduled ${sched} min` }] : [],
+    xLabel: 'Total turnaround, minutes (all nine tasks one after another)',
+    aria: `Histogram of ${q.n} simulated sequential turnarounds, mean ${f1(q.mean)} minutes, standard deviation ${f2(q.sd)}, with the normal curve from the formula overlaid` });
+  $('s1table').innerHTML = binTable([{ name: 'Share of runs', values: S.seq }], 24, lo, hi);
+  $('s1minis').innerHTML = TASKS.map((t, i) => {
+    const ts = S.taskStats[i];
+    const svg = miniHist(S.draws[i], t);
+    return `<div class="mini"><div class="t"><span>${esc(t.label)}</span><span class="note">${t.min}/${t.mode}/${t.max}</span></div>${svg}<div class="note">mean ${f1(ts.mc.mean)} (formula ${f1(ts.mean)}) · sd ${f2(ts.mc.sd)}</div></div>`;
+  }).join('');
+  $('s1tasktable').innerHTML = `<table><thead><tr><th>Task</th><th class="num">Min</th><th class="num">Likely</th><th class="num">Max</th><th class="num">Mean (formula)</th><th class="num">Mean (MC)</th><th class="num">Var (formula)</th><th class="num">Var (MC)</th></tr></thead><tbody>` +
+    TASKS.map((t, i) => { const ts = S.taskStats[i]; return `<tr><td>${esc(t.label)}</td><td class="num">${t.min}</td><td class="num">${t.mode}</td><td class="num">${t.max}</td><td class="num">${f2(ts.mean)}</td><td class="num">${f2(ts.mc.mean)}</td><td class="num">${f2(ts.variance)}</td><td class="num">${f2(ts.mc.variance)}</td></tr>`; }).join('') + '</tbody></table>';
+  $('s1read').innerHTML = `<b>Reading it:</b> the simulated mean (${f1(q.mean)} min) and variance (${f1(q.variance)}) match the formula (${f1(a.mean)}, ${f1(a.variance)}), and the histogram follows the normal curve (skewness ${f2(q.skew)}; 0 is perfectly symmetric). The professor's central-limit argument holds. This model adds up <i>all</i> the work, as if one team did each task in turn. That is the right measure of total work content (${f1(a.mean)} task-minutes per turn), but not of elapsed time when tasks overlap. Section 2 covers that case.`;
+
+  // section 2
+  const top = S.paths[0];
+  $('s2tiles').innerHTML =
+    tile('Expected turnaround, parallel', f1(p.mean) + ' min', `sequential: ${f1(q.mean)} min`, COL.opt) +
+    tile('Standard deviation', f2(p.sd) + ' min', `variance ${f1(p.variance)} min²`) +
+    tile('95% confidence interval of the mean', `${f1(p.ci95[0])}–${f1(p.ci95[1])}`, `n = ${p.n.toLocaleString('en-US')} runs`) +
+    tile('90% of turnarounds between', `${f1(p.p5)}–${f1(p.p95)}`, '5th to 95th percentile') +
+    tile(`P(turnaround > ${sched} min)`, pct(p.pOver), `95% CI ${pct(p.pOverCi95[0])}–${pct(p.pOverCi95[1])}`) +
+    tile('Skewness', f2(p.skew), `sequential: ${f2(q.skew)} (right-skewed if > 0)`);
+  $('s2legend').innerHTML = legend([['Parallel (critical path), simulated', COL.opt], ['Sequential, simulated', COL.conv], ['Formula along the main critical path', null, true]]);
+  const lo2 = Math.floor(Math.min(p.min, q.min)), hi2 = Math.ceil(Math.max(p.max, q.max));
+  $('s2hist').innerHTML = histChart({ series: [{ name: 'Parallel', color: COL.opt, values: S.par }, { name: 'Sequential', color: COL.conv, values: S.seq }],
+    lo: lo2, hi: hi2, bins: 70, curves: top && top.sd > 0 ? [{ name: 'Normal along path', fn: x => MC.normPdf(x, top.mean, top.sd) }] : [],
+    markers: [{ x: sched, label: `scheduled ${sched} min` }], xLabel: 'Total turnaround, minutes',
+    aria: `Two histograms on the same axis: parallel turnaround mean ${f1(p.mean)} minutes and sequential mean ${f1(q.mean)} minutes` });
+  $('s2table').innerHTML = binTable([{ name: 'Parallel', values: S.par }, { name: 'Sequential', values: S.seq }], 30, lo2, hi2);
+  $('s2dag').innerHTML = dagSVG(S.criticality);
+  $('s2crit').innerHTML = critBars(S.criticality);
+  $('s2crittable').innerHTML = `<table><thead><tr><th>Critical path</th><th class="num">Share of runs</th><th class="num">Formula mean</th><th class="num">Formula P(&gt; ${sched})</th></tr></thead><tbody>` +
+    S.paths.slice(0, 6).map(r => `<tr><td>${esc(r.tasks.join(' → '))}</td><td class="num">${pct(r.share)}</td><td class="num">${f1(r.mean)}</td><td class="num">${pct(r.pOverNormal)}</td></tr>`).join('') + '</tbody></table>';
+  $('s2read').innerHTML = top ? `<b>Reading it:</b> running tasks in parallel cuts the expected turnaround from ${f1(q.mean)} to ${f1(p.mean)} min. The chain <b>${esc(top.tasks.join(' → '))}</b> is the critical path in ${pct(top.share, 0)} of runs. Applying the professor's formula to just that chain gives ${f1(top.mean)} min and P(late) ≈ ${pct(top.pOverNormal)}, against ${f1(p.mean)} min and ${pct(p.pOver)} simulated. The formula is a little optimistic because a parallel branch sometimes runs longer and takes over (the total is a <i>maximum</i> of sums, skewness ${f2(p.skew)}). His method still works along the critical path, and the simulation corrects for the overlap.` : '';
+}
+function miniHist(values, t) {
+  const W = 160, H = 62, L = 4, R = 4, T = 4, B = 14, bins = 22, lo = t.min, hi = t.max > t.min ? t.max : t.min + 1;
+  const h = MC.histogram(values, bins, lo, hi), w = (hi - lo) / bins;
+  let ymax = Math.max(...h.counts.map(c => c / h.n), MC.triPdf(t.mode, t.min, t.mode, t.max) * w) * 1.1 || 1;
+  const X = v => L + (v - lo) / (hi - lo) * (W - L - R), Y = v => H - B - v / ymax * (H - T - B), pw = (W - L - R) / bins;
+  let s = '';
+  h.counts.forEach((c, k) => { if (c) { const y = Y(c / h.n); s += `<path d="${roundedTopRect(L + k * pw + 1, y, pw - 2, H - B - y, 1.5)}" fill="${COL.neutral}" data-tip="${esc(t.label)}: ${(lo + k * w).toFixed(1)}–${(lo + (k + 1) * w).toFixed(1)} min, ${pct(c / h.n)} of draws"/>`; } });
+  const pts = [[t.min, 0], [t.mode, MC.triPdf(t.mode, t.min, t.mode, t.max) * w], [t.max, 0]];
+  s += `<path d="M${pts.map(([x, y]) => X(x).toFixed(1) + ',' + Y(y).toFixed(1)).join('L')}" fill="none" stroke="${COL.fg}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="${COL.line}"/><text x="${L}" y="${H - 2}">${t.min}</text><text x="${W - R}" y="${H - 2}" text-anchor="end">${t.max}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(t.label)}: simulated draws between ${t.min} and ${t.max} minutes with the triangular shape overlaid">${s}</svg>`;
+}
+function dagSVG(crit) {
+  const g = MC.prepare(TASKS), depth = new Array(g.n).fill(0);
+  for (const i of g.order) for (const p of g.preds[i]) depth[i] = Math.max(depth[i], depth[p] + 1);
+  const cols = Math.max(...depth) + 1, byCol = Array.from({ length: cols }, () => []);
+  TASKS.forEach((t, i) => byCol[depth[i]].push(i));
+  const W = 560, bw = 112, bh = 28, rows = Math.max(...byCol.map(c => c.length)), H = rows * 40 + 10, pos = {};
+  byCol.forEach((c, ci) => c.forEach((i, ri) => { pos[i] = { x: 6 + ci * ((W - bw - 12) / Math.max(1, cols - 1)), y: 6 + ri * 40 + (rows - c.length) * 20 }; }));
+  let s = `<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L8,4L0,8Z" fill="${COL.line}"/></marker></defs>`;
+  TASKS.forEach((t, i) => g.preds[i].forEach(p => { s += `<line x1="${pos[p].x + bw}" y1="${pos[p].y + bh / 2}" x2="${pos[i].x - 2}" y2="${pos[i].y + bh / 2}" stroke="${COL.line}" stroke-width="1.5" marker-end="url(#ar)"/>`; }));
+  TASKS.forEach((t, i) => {
+    const c = crit[i], hot = c >= 0.5;
+    s += `<g data-tip="<b>${esc(t.label)}</b><br>on the critical path in ${pct(c)} of runs${t.preds.length ? '<br>starts after: ' + esc(t.preds.join(', ')) : ''}"><rect x="${pos[i].x}" y="${pos[i].y}" width="${bw}" height="${bh}" rx="4" fill="#0b1830" stroke="${hot ? COL.opt : COL.line}" stroke-width="${hot ? 2 : 1}"/>` +
+         `<text class="lbl" x="${pos[i].x + bw / 2}" y="${pos[i].y + 17.5}" text-anchor="middle">${esc(t.id.replace('_', ' ').toLowerCase())}</text></g>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Task dependency graph; tasks outlined in blue are on the critical path in at least half of the runs">${s}</svg>`;
+}
+function critBars(crit) {
+  const W = 560, rowH = 20, L = 150, R = 50, H = TASKS.length * rowH + 6;
+  let s = '';
+  TASKS.forEach((t, i) => {
+    const y = 3 + i * rowH, w = crit[i] * (W - L - R);
+    s += `<text x="${L - 8}" y="${y + 13}" text-anchor="end">${esc(t.label)}</text>`;
+    if (w > 0) s += `<path d="M${L},${y + 3}H${L + w - 3}Q${L + w},${y + 3} ${L + w},${y + 6}V${y + rowH - 6}Q${L + w},${y + rowH - 3} ${L + w - 3},${y + rowH - 3}H${L}Z" fill="${COL.opt}" data-tip="${esc(t.label)}: critical in ${pct(crit[i])} of runs"/>`;
+    s += `<text class="lbl" x="${L + w + 6}" y="${y + 13}">${pct(crit[i], 0)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Share of runs in which each task is on the critical path">${s}</svg>`;
+}
+
+// ------------------------------------------------------------------ section 3 and 4
+function renderBank(B) {
+  const K = CFG.bankSize, cpm = CFG.costPerMin;
+  $('s3intro').innerHTML = `${K} aircraft are scheduled into ${K} gates, ${CFG.spacing} min apart. Each arrives up to ${CFG.lateMax} min late and is scheduled to push back ${CFG.schedTurn} min after its scheduled arrival. They share ${Object.entries(CFG.resources).map(([k, v]) => `${v} ${MC.RESOURCES[k].label.toLowerCase()}`).join(', ')}. Crews drive ${CFG.travelPerGate} min per gate between jobs. In every one of the ${B.runs.toLocaleString('en-US')} runs, all three methods get <b>identical</b> arrivals, passengers, bags, task times and breakdowns (common random numbers), so any difference comes only from the scheduling decision.`;
+  const P = ['fcfs', 'opt', 'optml'];
+  const so = B.saveOptMl, s1 = B.saveOpt;
+  $('s3tiles').innerHTML =
+    P.map(k => tile(`${POL[k].short}: delay per bank`, f1(B[k].total.mean) + ' min', `${f2(B[k].perAircraft.mean)} min per aircraft · on time (≤15 min) ${pct(B[k].onTime15)}`, POL[k].color)).join('') +
+    tile('Optimized + ML saves, per bank', sgn(so.mean, 2) + ' min', `95% CI ${sgn(so.ci95[0], 2)} to ${sgn(so.ci95[1], 2)} · ${money(so.mean * cpm)} at $${cpm}/min (assumption)`) +
+    tile('Runs where optimized + ML did better / same / worse', `${pct(so.better, 0)} / ${pct(so.same, 0)} / ${pct(so.worse, 0)}`, 'same = within 0.5 min');
+  $('s3legend').innerHTML = legend(P.map(k => [POL[k].name, POL[k].color]));
+  $('s3bars').innerHTML = policyBars(B);
+  const d = so.values, lo = Math.floor(Math.min(...d)), hi = Math.ceil(Math.max(...d));
+  $('s3diff').innerHTML = histChart({ series: [{ name: 'Conventional minus optimized + ML', color: COL.ml, values: d }], lo: Math.min(lo, -1), hi: Math.max(hi, 1), bins: 60,
+    markers: [{ x: 0, label: 'no difference' }], xLabel: 'Delay minutes saved per bank (positive = optimized + ML better)', height: 190,
+    aria: `Histogram of paired savings per run, mean ${f2(so.mean)} minutes; ${pct(so.better, 0)} of runs better, ${pct(so.worse, 0)} worse` });
+  $('s3table').innerHTML = `<table><thead><tr><th>Measure</th>${P.map(k => `<th class="num">${esc(POL[k].short)}</th>`).join('')}</tr></thead><tbody>` +
+    [['Delay per bank, mean (min)', k => f2(B[k].total.mean)], ['95% CI of the mean', k => `${f1(B[k].total.ci95[0])}–${f1(B[k].total.ci95[1])}`],
+     ['Delay per bank, 95th percentile', k => f1(B[k].total.p95)], ['Delay per aircraft, mean (min)', k => f2(B[k].perAircraft.mean)],
+     ['On time (≤15 min late)', k => pct(B[k].onTime15)], ['Ready by scheduled departure', k => pct(B[k].readyByStd)],
+     ['Crew driving per bank (min)', k => f1(B[k].travelPerRun)], ['Delay cost per bank (assumption)', k => money(B[k].total.mean * cpm)]]
+      .map(([n, fn]) => `<tr><td>${n}</td>${P.map(k => `<td class="num">${fn(k)}</td>`).join('')}</tr>`).join('') +
+    `<tr><td>Saving vs conventional, mean [95% CI]</td><td class="num">—</td><td class="num">${f2(s1.mean)} [${f2(s1.ci95[0])}, ${f2(s1.ci95[1])}]</td><td class="num">${f2(so.mean)} [${f2(so.ci95[0])}, ${f2(so.ci95[1])}]</td></tr></tbody></table>`;
+  const sig = so.ci95[0] > 0 ? 'better' : so.ci95[1] < 0 ? 'worse' : 'none';
+  const rel = B.fcfs.total.mean > 0 ? so.mean / B.fcfs.total.mean : 0;
+  $('s3read').innerHTML = `<b>Reading it:</b> ` + (sig === 'better'
+    ? `with these settings, optimized scheduling with ML estimates cut departure delay by ${f2(so.mean)} min per bank of ${K} (${pct(rel)} of conventional's ${f1(B.fcfs.total.mean)} min; 95% CI ${f2(so.ci95[0])} to ${f2(so.ci95[1])}). It was better in ${pct(so.better, 0)} of runs and worse in ${pct(so.worse, 0)}.`
+    : sig === 'worse' ? `with these settings, conventional scheduling did better than the optimizer by ${f2(-so.mean)} min per bank (95% CI ${f2(-so.ci95[1])} to ${f2(-so.ci95[0])}). The optimizer here is a rolling greedy rule, not a guaranteed optimum.`
+    : `with these settings there is no clear difference between the methods (95% CI ${f2(so.ci95[0])} to ${f2(so.ci95[1])} min).`) +
+    ` The gain grows when crews are scarce or drive further (try 1 cleaning crew, or 3 min per gate) and shrinks when there are spare crews. Delay mostly comes from late arrivals and the task times themselves, which no scheduler can remove. These are simulated estimates for a model pier, not measured savings at Logan.`;
+  renderML(B);
+}
+function policyBars(B) {
+  const P = ['fcfs', 'opt', 'optml'], W = 600, rowH = 34, L = 130, R = 70, H = P.length * rowH + 30;
+  const max = Math.max(...P.map(k => B[k].total.ci95[1])) * 1.1 || 1, X = v => L + v / max * (W - L - R);
+  let s = '';
+  for (const t of niceTicks(0, max, 5)) s += `<line x1="${X(t)}" x2="${X(t)}" y1="4" y2="${H - 24}" stroke="${COL.grid}"/><text x="${X(t)}" y="${H - 10}" text-anchor="middle">${t}</text>`;
+  P.forEach((k, i) => {
+    const y = 6 + i * rowH, m = B[k].total.mean, [a, b] = B[k].total.ci95, x1 = X(m);
+    s += `<text x="${L - 8}" y="${y + 17}" text-anchor="end">${esc(POL[k].short)}</text>`;
+    s += `<path d="M${L},${y + 6}H${x1 - 4}Q${x1},${y + 6} ${x1},${y + 10}V${y + rowH - 14}Q${x1},${y + rowH - 10} ${x1 - 4},${y + rowH - 10}H${L}Z" fill="${POL[k].color}" data-tip="<b>${esc(POL[k].name)}</b><br>mean ${f2(m)} min per bank<br>95% CI ${f2(a)}–${f2(b)}"/>`;
+    s += `<line x1="${X(a)}" x2="${X(b)}" y1="${y + rowH / 2 - 2}" y2="${y + rowH / 2 - 2}" stroke="${COL.fg}" stroke-width="1.5"/><line x1="${X(a)}" x2="${X(a)}" y1="${y + 9}" y2="${y + rowH - 13}" stroke="${COL.fg}"/><line x1="${X(b)}" x2="${X(b)}" y1="${y + 9}" y2="${y + rowH - 13}" stroke="${COL.fg}"/>`;
+    s += `<text class="lbl" x="${Math.max(X(b), x1) + 6}" y="${y + 17}">${f1(m)} min</text>`;
+  });
+  s += `<text x="${(L + W - R) / 2}" y="${H + 12}" text-anchor="middle">minutes of departure delay per bank</text>`;
+  return `<svg viewBox="0 0 ${W} ${H + 18}" width="100%" role="img" aria-label="Mean departure delay per bank for the three scheduling methods with 95% confidence intervals">${s}</svg>`;
+}
+function ganttSVG(ex) {
+  const g = ex.g, K = ex.run.length, pols = [['fcfs', ex.fcfs], ['optml', ex.optml]];
+  let tmax = 0; pols.forEach(([, r]) => r.trace.fin.forEach(f => f.forEach(v => { if (v > tmax) tmax = v; })));
+  const tmin = Math.min(0, ...ex.run.map(a => a.arr)), W = 480, L = 92, R = 8, rowH = 17, panelH = K * rowH + 22, H = pols.length * panelH + 24;
+  const X = v => L + (v - tmin) / (tmax - tmin) * (W - L - R);
+  let s = '';
+  for (const t of niceTicks(tmin, tmax, 8)) s += `<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="${H - 20}" stroke="${COL.grid}"/><text x="${X(t)}" y="${H - 6}" text-anchor="middle">${t}</text>`;
+  pols.forEach(([k, r], pi) => {
+    const y0 = pi * panelH;
+    s += `<text class="lbl" x="4" y="${y0 + 12}">${esc(POL[k].short)}: ${f1(r.totalDelay)} min delay</text>`;
+    ex.run.forEach((a, ak) => {
+      const y = y0 + 18 + ak * rowH;
+      s += `<text x="${L - 6}" y="${y + 10}" text-anchor="end">gate ${a.gate} · ${a.pax} pax</text>`;
+      TASKS.forEach((t, i) => {
+        const st = r.trace.start[ak][i], fi = r.trace.fin[ak][i], gate = t.res === 'gate';
+        const crew = r.trace.who[ak][i];
+        s += `<rect x="${X(st)}" y="${y + (gate ? 5 : 2)}" width="${Math.max(1, X(fi) - X(st) - 1)}" height="${gate ? 3 : 9}" rx="1.5" fill="${gate ? COL.neutral : POL[k].color}" data-tip="<b>${esc(t.label)}</b>, gate ${a.gate}<br>${f1(st)}–${f1(fi)} min${crew != null ? `<br>${esc(MC.RESOURCES[t.res].label.replace(/s$/, ''))} #${crew + 1}` : ''}"/>`;
+      });
+      s += `<path d="M${X(a.std) - 4},${y}L${X(a.std) + 4},${y}L${X(a.std)},${y + 6}Z" fill="${COL.fg}" data-tip="Gate ${a.gate}: scheduled departure ${f1(a.std)} min, actual pushback ${f1(r.ac[ak].push)} min (${f1(r.ac[ak].delay)} min late)"/>`;
+    });
+  });
+  s += `<text x="${(L + W) / 2}" y="${H + 8}" text-anchor="middle">minutes after the first scheduled arrival</text>`;
+  return `<svg viewBox="0 0 ${W} ${H + 12}" width="100%" role="img" aria-label="Gantt chart of one simulated run under conventional and optimized plus ML scheduling">${s}</svg>`;
+}
+function renderML(B) {
+  const ml = B.ml, sc = ml.scores;
+  $('mlN').textContent = ml.nTrain.toLocaleString('en-US');
+  const mlGain = B.mlOverOpt;
+  const maeM = sc.reduce((a, x) => a + x.mae, 0) / sc.length, maeB = sc.reduce((a, x) => a + x.maeMath, 0) / sc.length;
+  $('s4tiles').innerHTML =
+    tile('Average error, regression', f2(maeM) + ' min', `triangular mean alone: ${f2(maeB)} min (held-out simulated aircraft)`, COL.ml) +
+    tile('Best R² (share of variation explained)', f2(Math.max(...sc.map(x => x.r2))), esc(sc.reduce((a, x) => x.r2 > a.r2 ? x : a).id.replace('_', ' ').toLowerCase())) +
+    tile('Extra saving from ML, per bank', sgn(mlGain.mean, 2) + ' min', `optimized vs optimized + ML, 95% CI ${sgn(mlGain.ci95[0], 2)} to ${sgn(mlGain.ci95[1], 2)}`);
+  $('s4table').innerHTML = `<table><thead><tr><th>Task</th><th class="num">R²</th><th class="num">Error, regression</th><th class="num">Error, triangular mean</th><th class="num">Intercept</th><th class="num">per passenger</th><th class="num">per bag</th></tr></thead><tbody>` +
+    sc.map((x, i) => `<tr><td>${esc(TASKS[i].label)}</td><td class="num">${f2(x.r2)}</td><td class="num">${f2(x.mae)}</td><td class="num">${f2(x.maeMath)}</td><td class="num">${f2(x.coef[0])}</td><td class="num">${x.coef[1].toFixed(3)}</td><td class="num">${x.coef[2].toFixed(3)}</td></tr>`).join('') + '</tbody></table>';
+  $('s4read').innerHTML = `<b>Reading it:</b> R² is low on purpose. Most of each task's variation is the random triangular draw, which no model can predict; passengers and bags explain only the part this model ties to them (deplaning, boarding, cleaning, catering, baggage). Fixed tasks such as fuelling and inspection score R² ≈ 0. The regression lowers the average error from ${f2(maeB)} to ${f2(maeM)} min, which is worth ${sgn(mlGain.mean, 2)} min per bank. Most of the saving in section 3 comes from the <i>optimization</i>, not the ML. With real task timings from an airline, the same regression could be trained on real data instead.`;
+}
+
+// ------------------------------------------------------------------ section 5: observed data
+let OBS = null, obsIdx = 0, OBS_SNAPSHOT = null;
+const STATIC_SITE = !!window.AEROFLOW_STATIC;          // set only in the published website copy (docs/)
+async function loadObserved() {
+  const urls = STATIC_SITE ? ['observed.json'] : ['/api/observed', 'observed.json'];
+  OBS = null;
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { cache: 'no-store' });
+      if (!r.ok) continue;
+      const d = await r.json();
+      OBS = d.sources.filter(s => !s.error && s.ground_min && s.ground_min.length);
+      OBS_SNAPSHOT = u === 'observed.json' ? (d.snapshot_local || 'an earlier date') : null;
+      break;
+    } catch (e) { /* try the next source */ }
+  }
+  renderObserved();
+}
+function renderObserved() {
+  const box = $('s5body');
+  if (OBS === null) { box.innerHTML = '<p class="note">Observed data needs the AeroFlow server: run <code>~/anaconda3/bin/python -m aeroflow.live.server</code> and open <code>http://127.0.0.1:8765/montecarlo</code>.</p>'; return; }
+  if (!OBS.length) { box.innerHTML = '<p class="note">No history report with turnarounds yet. Build one with <code>~/anaconda3/bin/python -m aeroflow.live.history data/recordings</code> and reload this page.</p>'; return; }
+  const o = OBS[Math.min(obsIdx, OBS.length - 1)], g = o.real_ground_min, taxi = (o.taxi_in_min || 0) + (o.taxi_out_min || 0);
+  const implied = Math.round(g.median - taxi), dt = e => e ? new Date(e * 1000).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  const tabs = OBS.length > 1 ? `<div class="obs-tabs">${OBS.map((s, i) => `<button data-i="${i}" class="${i === obsIdx ? 'on' : ''}">${esc(s.name)}</button>`).join('')}</div>` : '';
+  box.innerHTML = tabs + (OBS_SNAPSHOT ? `<p class="note"><span class="tag t-asm">SAVED SNAPSHOT</span> This online copy shows the real Logan data as saved on ${esc(OBS_SNAPSHOT)}. The live tracker runs on a laptop with the AeroFlow server.</p>` : '') + (o.synthetic ? `<p class="err"><b>${esc(o.data_label)} TEST DATA:</b> this report was built from synthetic data, not real Logan traffic.</p>` : '') +
+    `<p>${esc(o.name)} · ${dt(o.window_start_utc)} → ${dt(o.window_end_utc)} (${o.window_hours} h, ${o.gap_hours ?? 0} h of gaps) · report generated ${esc(o.generated_local || '—')}. Each real aircraft's landing is paired with its next takeoff, keeping ${o.min_turn_min}–${o.max_turn_min} min on the ground.</p>` +
+    `<div class="tiles">${tile('Real turnarounds paired', String(o.pairs), `${o.events?.landings ?? '—'} landings, ${o.events?.departures ?? '—'} takeoffs inferred`, COL.obs)}` +
+    tile('Real ground time, median', f1(g.median) + ' min', `10th–90th percentile ${f1(g.p10)}–${f1(g.p90)} min`) +
+    tile('Implied scheduled turnaround', implied + ' min', `median − taxi-in ${o.taxi_in_min} − taxi-out ${o.taxi_out_min} min (assumptions)`) + '</div>' +
+    histChart({ series: [{ name: 'Real ground time', color: COL.obs, values: o.ground_min }], lo: o.min_turn_min, hi: o.max_turn_min, bins: 32, height: 200,
+      xLabel: 'Landing to takeoff, minutes (inferred from ADS-B)', aria: `Histogram of ${o.pairs} real ground times at Logan, median ${f1(g.median)} minutes` }) +
+    `<p class="note">What this is: the time from each real landing to the same aircraft's next takeoff. It includes taxiing, waiting for the departure slot and any schedule buffer, so it is <b>not</b> a measurement of task durations. The task distributions above are not fitted to it. Use it to set a realistic <i>scheduled</i> turnaround: "Use real Logan ground time" sets the slider to ${implied} min.</p>`;
+  box.querySelectorAll('.obs-tabs button').forEach(b => b.onclick = () => { obsIdx = +b.dataset.i; renderObserved(); });
+  $('useReal').disabled = false; $('useReal').title = '';
+  $('useRealNote').textContent = `${o.name}: median ${f1(g.median)} min on the ground − ${taxi} min taxi → ${implied} min.`;
+  $('useReal').onclick = () => { CFG.schedTurn = Math.max(30, Math.min(120, implied)); $('schedTurn').value = CFG.schedTurn; $('o-schedTurn').textContent = CFG.schedTurn; schedule(0); };
+}
+async function liveStrip() {
+  if (STATIC_SITE) {
+    $('livestrip').innerHTML = 'Online copy: the live tracker runs on a laptop with the AeroFlow server' + (window.AEROFLOW_REPO ? ` (<a href="${esc(window.AEROFLOW_REPO)}#run-it-yourself">how to run it</a>)` : '') + '.';
+    return;
+  }
+  try {
+    const r = await fetch('/api/state', { cache: 'no-store' }); const d = await r.json(), st = d.status || {};
+    const mode = st.mode || 'live', n = (d.aircraft || []).length, ev = (d.events || []).filter(e => e.kind === 'landing');
+    const last = ev.length ? ev[ev.length - 1] : null;
+    const tag = mode === 'live' ? '<span class="tag t-obs">OBSERVED · LIVE</span>' : mode === 'cached_replay' ? '<span class="tag t-inf">RECORDED REPLAY</span>'
+              : '<span class="tag t-sim">SYNTHETIC DEMO</span>';
+    $('livestrip').innerHTML = `Live tracker: <b>${n}</b> aircraft near Logan` + (last ? ` · last inferred landing <b>${esc(last.callsign || last.icao24)}</b>` : '') + ' · ' + tag;
+  } catch (e) { $('livestrip').textContent = 'Live tracker not reachable (start the AeroFlow server for real aircraft data).'; }
+}
+
+// ------------------------------------------------------------------ run orchestration
+let timer = null, token = 0, LASTSAVE = null;
+function drawExample() {
+  const el = $('exRun'), k = Math.max(1, Math.min(CFG.runs, Math.round(+el.value || 1)));
+  el.value = k; el.max = CFG.runs;
+  $('s3gantt').innerHTML = ganttSVG(MC.exampleRun(TASKS, CFG, k - 1));
+  $('exNote').textContent = LASTSAVE ? `saving in this run: ${sgn(LASTSAVE[k - 1], 1)} min` : '';
+}
+$('exRun').onchange = drawExample;
+function schedule(delay = 500) { clearTimeout(timer); timer = setTimeout(runAll, delay); }
+const frame = () => new Promise(r => setTimeout(r, 0));
+async function runAll() {
+  const my = ++token;
+  if (!validTasks()) { $('status').innerHTML = '<span class="err">Each task needs 0 ≤ min ≤ most likely ≤ max. Fix the red boxes.</span>'; return; }
+  const N = CFG.runs, t0 = performance.now(), bar = $('progress').firstElementChild;
+  $('run').disabled = true; bar.style.width = '0';
+  try {
+    $('status').textContent = `Simulating ${N.toLocaleString('en-US')} single-aircraft turnarounds…`; await frame();
+    const S = MC.runSingle(TASKS, N, CFG.seed, CFG.schedTurn);
+    if (my !== token) return;
+    renderSingle(S); bar.style.width = '15%'; await frame();
+    const ctx = MC.bankContext(TASKS, CFG);
+    const step = 500;
+    while (ctx.done < N) {
+      MC.bankChunk(ctx, Math.min(N, ctx.done + step));
+      bar.style.width = (15 + 80 * ctx.done / N).toFixed(1) + '%';
+      $('status').textContent = `Pier simulation: ${ctx.done.toLocaleString('en-US')} of ${N.toLocaleString('en-US')} runs × 3 methods…`;
+      await frame(); if (my !== token) return;
+    }
+    const BS = MC.bankSummary(ctx);
+    renderBank(BS);
+    LASTSAVE = BS.saveOptMl.values; drawExample();
+    bar.style.width = '100%';
+    $('status').textContent = `Done: ${N.toLocaleString('en-US')} runs (seed ${CFG.seed}) in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
+  } catch (e) {
+    $('status').innerHTML = `<span class="err">${esc(e.message)}</span>`;
+  } finally { if (my === token) $('run').disabled = false; }
+}
+
+if (STATIC_SITE) {                                       // no server online: point the map link at the instructions
+  const a = document.querySelector('nav a[href="/"]');
+  if (a) { if (window.AEROFLOW_REPO) { a.href = window.AEROFLOW_REPO + '#run-it-yourself'; a.textContent = 'Live Logan map (runs locally)'; } else a.remove(); }
+  const m = document.querySelector('nav a.on'); if (m) m.href = '#';
+}
+buildControls();
+loadObserved(); liveStrip(); if (!STATIC_SITE) setInterval(liveStrip, 30000);
+runAll();
+</script>
+</body>
+</html>

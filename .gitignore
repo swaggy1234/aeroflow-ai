@@ -1,0 +1,10 @@
+# secrets (never commit)
+.env
+credentials.json
+# raw OpenSky recordings, downloads and logs stay on this laptop
+/data/
+# generated reports (contain per-flight rows; rebuild with aeroflow.live.history)
+/reports/
+__pycache__/
+*.pyc
+.DS_Store

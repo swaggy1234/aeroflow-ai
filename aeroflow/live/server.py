@@ -1,0 +1,152 @@
+"""AeroFlow live mode: real aircraft around Logan + simulated ground operations.
+
+    python -m aeroflow.live.server                    # live OpenSky (records every frame)
+    python -m aeroflow.live.server --replay data/recordings/bos_....jsonl
+    python -m aeroflow.live.server --demo --speed 10  # synthetic, works offline
+
+Then open http://127.0.0.1:8765 . Credentials stay on this machine (.env); the browser
+only ever receives processed data. The page always shows which mode is running.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import threading
+import time
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from .config import LiveConfig
+from .feeds import DemoFeed, LiveFeed, ReplayFeed
+from .livesim import LiveSim
+from .observed import observed_digest
+from .opensky import parse_states
+from .tracker import Tracker
+
+STATIC = os.path.join(os.path.dirname(__file__), "static")
+REPORTS = "reports"                     # where history.py writes its results (relative to the project)
+
+
+class LiveState:
+    def __init__(self, cfg, feed, sim: LiveSim):
+        self.cfg, self.feed, self.sim = cfg, feed, sim
+        self.tracker = Tracker(cfg)
+        self.lock = threading.Lock()
+        self.status = {"mode": feed.mode, "last_ok_utc": None, "last_attempt_utc": None, "error": None,
+                       "credits_remaining": None, "authenticated": cfg.authenticated, "polls": 0,
+                       "interval_s": feed.interval}
+        self.sim.set_origin(feed.now())
+
+    def poll_once(self) -> None:
+        now = self.feed.now()
+        try:
+            if hasattr(self.feed, "fetch_batch"):
+                batch, meta = self.feed.fetch_batch()          # replay: every frame, in order
+            else:
+                payload, meta = self.feed.fetch()
+                batch = [] if payload is None else [(now, payload)]
+        except Exception as e:
+            batch, meta = [], {"error": f"{type(e).__name__}: {e}"}
+        with self.lock:
+            self.status["last_attempt_utc"] = now
+            self.status["error"] = meta.get("error")
+            self.status["credits_remaining"] = meta.get("credits_remaining", self.status["credits_remaining"])
+            for k in ("recording", "file", "recorded_at", "recorded_until"):
+                if k in meta:
+                    self.status[k] = meta[k]
+            for t_frame, payload in batch:
+                self._ingest(t_frame, payload)
+
+    def _ingest(self, t_frame: float, payload: dict) -> None:
+        """Feed one frame to the tracker at its own timestamp (caller holds the lock)."""
+        self.status["last_ok_utc"] = t_frame
+        self.status["polls"] += 1
+        self.status["feed_time_utc"] = payload.get("time")
+        for ev in self.tracker.update(parse_states(payload), t_frame):
+            if ev["kind"] == "landing":
+                try:
+                    self.sim.add_landing(ev)
+                except Exception:
+                    traceback.print_exc()
+
+    def loop(self) -> None:
+        while True:
+            self.poll_once()
+            time.sleep(self.feed.interval)
+
+    def snapshot(self) -> dict:
+        with self.lock:
+            now = self.feed.now()
+            return {"now_utc": now, "airport": {"code": self.cfg.airport, "lat": self.cfg.airport_lat,
+                                               "lon": self.cfg.airport_lon, "tz": self.cfg.tz},
+                    "status": dict(self.status), "aircraft": self.tracker.aircraft(now),
+                    "events": self.tracker.events[-40:], "sim": self.sim.snapshot(now)}
+
+
+def make_handler(state: LiveState):
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, body: bytes, ctype: str):
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _file(self, name: str, ctype: str):
+            with open(os.path.join(STATIC, name), "rb") as f:
+                self._send(200, f.read(), ctype)
+
+        def do_GET(self):
+            path = self.path.split("?", 1)[0]
+            if path.startswith("/api/state"):
+                self._send(200, json.dumps(state.snapshot(), default=float).encode(), "application/json")
+            elif path == "/api/observed":
+                self._send(200, json.dumps(observed_digest(REPORTS), default=float).encode(), "application/json")
+            elif path in ("/", "/index.html"):
+                self._file("live.html", "text/html; charset=utf-8")
+            elif path in ("/montecarlo", "/montecarlo.html"):
+                self._file("montecarlo.html", "text/html; charset=utf-8")
+            elif path == "/mc_engine.js":
+                self._file("mc_engine.js", "text/javascript; charset=utf-8")
+            else:
+                self._send(404, b"not found", "text/plain")
+    return H
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="AeroFlow live mode")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--demo", action="store_true", help="synthetic aircraft, no internet needed")
+    g.add_argument("--replay", metavar="FILE", help="replay a recording from data/recordings/")
+    ap.add_argument("--speed", type=float, default=1.0, help="clock speed for --demo / --replay")
+    ap.add_argument("--no-record", action="store_true", help="do not record live frames")
+    a = ap.parse_args(argv)
+    cfg = LiveConfig.from_env()
+    if a.demo:
+        cfg.sample_one_in = 1          # synthetic traffic is light: every demo landing goes to the pier
+        feed = DemoFeed(cfg, speed=a.speed)
+    elif a.replay:
+        feed = ReplayFeed(a.replay, speed=a.speed)
+    else:
+        feed = LiveFeed(cfg, record=not a.no_record)
+        if not cfg.authenticated:
+            print("No OpenSky credentials found: running ANONYMOUS (400 credits/day, polling every "
+                  f"{int(cfg.anon_poll_seconds)} s). Add OPENSKY_CLIENT_ID/SECRET to .env for 30 s updates.")
+    print("Training the task-duration model on synthetic data (a few seconds)...")
+    sim = LiveSim(cfg)
+    state = LiveState(cfg, feed, sim)
+    threading.Thread(target=state.loop, daemon=True).start()
+    srv = ThreadingHTTPServer((cfg.host, cfg.port), make_handler(state))
+    print(f"AeroFlow live [{feed.mode}] -> http://{cfg.host}:{cfg.port}   (Ctrl+C to stop)")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
