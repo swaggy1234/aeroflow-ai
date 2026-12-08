@@ -135,6 +135,21 @@ Task values are placeholder assumptions, and every delay or saving shown is a si
 
 Notes:
 - An ADS-B "on ground" flag means the aircraft is on the airfield, not that it is at a gate.
+- Live page controls: Arrivals (live Logan arrivals, or a reproducible synthetic demonstration),
+  Scenario (Normal, High congestion, Resource disruption) and Simulation speed (1x, 10x, 60x).
+  The simulation clock is shown separately from the observation clock of the live data. For a
+  class demo open the page with `#demo`: the demonstration plays its 3-hour period at 60x.
+- Scenarios are sized from the capacity formula in `aeroflow/live/livesim.py` (typical demand
+  30 arrivals/h): Normal = 115% of demand, High congestion = 70% (the demonstration instead keeps
+  the normal terminal and raises arrivals to 45/h), Resource disruption = normal terminal with half
+  the baggage crews and fuel trucks and 1 in 8 tugs out for 2 h. They are fixed in advance and not
+  tuned to favour either method; under Normal the AI-assisted method often makes no difference.
+- Arrival modes: every eligible arrival, a capacity-adjusted sample (1 in ceil(arrival rate /
+  sustainable rate)), or only ticked aircraft.
+- Measures are kept separate: gate waiting, active turnaround (gate arrival to ready), readiness
+  margin (scheduled departure minus ready), schedule buffer, departure delay, crew waiting and
+  utilisation. Scheduled departures are fixed at arrival + buffer, so gate waiting counts as delay.
+  Earlier readiness is reported but never counted as money saved.
 - The simulated terminal is NOT Logan's real terminal. Its gates, crews, equipment, assumed
   schedule and which landings enter (every passenger-airline landing, only ones you tick, or a
   1-in-N sample) are settings on the live page ("Terminal settings"; open it directly with

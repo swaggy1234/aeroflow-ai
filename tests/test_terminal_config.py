@@ -2,6 +2,7 @@
 import unittest
 
 from aeroflow.live.config import LiveConfig
+from aeroflow.live import livesim as LS
 from aeroflow.live.livesim import DEFAULT_SIM, LiveSim, normalize_config
 from aeroflow.live.tracker import commercial
 
@@ -21,7 +22,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(normalize_config(None), DEFAULT_SIM)
         c = normalize_config({"gates": 999, "wide_gates": -3, "resources": {"tug": 0, "fuel": "x"}, "admission": "evil",
                               "include": ["A1B2C3", "<b>", 5], "buffer_narrow": [90, 40], "extra": 1})
-        self.assertEqual(c["gates"], 60)
+        self.assertEqual(c["gates"], 80)
         self.assertEqual(c["wide_gates"], 0)
         self.assertEqual(c["resources"]["tug"], 1, "zero crews would deadlock the simulation")
         self.assertEqual(c["resources"]["fuel"], DEFAULT_SIM["resources"]["fuel"])
@@ -80,6 +81,7 @@ class TestAdmissionAndQueue(unittest.TestCase):
         s = sim_with(2, max_runs=3)
         ids = [s.set_config({"gates": g}) for g in (5, 6, 7, 8)]
         self.assertIn(s.default_id, s.runs)
+        self.assertTrue(s.pinned <= set(s.runs), "default and the three demonstrations are never evicted")
         self.assertNotIn(ids[0], s.runs)
         self.assertEqual(s.touch(ids[0]), s.default_id, "an evicted id falls back to the default terminal")
         self.assertEqual(s.set_config({"gates": 8}), ids[3], "identical settings share one run")
@@ -91,6 +93,84 @@ class TestAdmissionAndQueue(unittest.TestCase):
         s.add_landing({"icao24": "c00000", "callsign": "UAL5", "t_utc": T0 - 60})
         self.assertTrue(s.runs[s.default_id]["dirty"])
         self.assertFalse(s.add_landing({"icao24": "c00000", "callsign": "UAL5", "t_utc": T0 - 30}), "duplicate landing")
+
+
+class TestScheduleAndMetrics(unittest.TestCase):
+    def test_gate_wait_counts_as_delay_and_does_not_move_the_schedule(self):
+        s = sim_with(6, spacing_s=10)                     # six arrivals within a minute
+        one = s.set_config({"gates": 1, "wide_gates": 0, "buffer_narrow": [60, 60]})
+        s.rebuild(T0)
+        sim = s.runs[one]["sims"]["fcfs"]
+        for a in sim.ac.values():
+            self.assertAlmostEqual(a.spec.sched_out - a.spec.arrival, 60.0, places=6,
+                                   msg="departure target fixed at arrival + buffer, whatever the gate wait")
+        last = max(sim.ac.values(), key=lambda a: a.in_block)
+        self.assertGreater(last.in_block - last.spec.arrival, 60, "the last aircraft waited for the only gate")
+        self.assertGreater(last.off_block - last.spec.sched_out, 0, "so it departs late")
+        c = s.snapshot(T0, one)["policies"]["fcfs"]["counters"]
+        self.assertGreater(c["dep_delay_mean_min"], 0)
+
+    def test_measures_exist_before_anyone_departs(self):
+        s = sim_with(5, spacing_s=60)
+        s.rebuild(T0)
+        t = s.minutes(T0 - 3 * 3600) + 25            # 25 min after the first landing
+        c = s.snapshot(T0, None, at_min=t)["policies"]["fcfs"]["counters"]
+        self.assertEqual(c["departed"], 0)
+        self.assertGreater(c["arrived"], 0)
+        self.assertGreater(c["tasks_done"], 0)
+        self.assertIsNotNone(c["buffer_mean_min"])
+        self.assertIsNotNone(c["resource_wait_mean_min"])
+        self.assertTrue(any(v for v in c["utilisation"].values()))
+
+
+class TestModesAndScenarios(unittest.TestCase):
+    def test_demo_is_reproducible_on_any_day(self):
+        out = []
+        for day in (0, 3):
+            s = LiveSim(LiveConfig(), train=False)
+            s.set_origin(T0 + day * 86400)
+            cid = s.set_config(LS.scenario_config("normal", "demo"))
+            s.rebuild_run(cid, T0 + day * 86400)
+            sim = s.runs[cid]["sims"]["fcfs"]
+            out.append([(a.spec.flight_id, round(a.spec.sched_out - a.spec.arrival, 6), round(a.off_block - a.spec.arrival, 6))
+                        for a in sim.ac.values()])
+        self.assertEqual(out[0], out[1])
+        self.assertGreater(len(out[0]), 50)
+
+    def test_capacity_adjusted_sampling_follows_capacity(self):
+        s = sim_with(0)
+        s.started = T0 - 5 * 3600
+        for i in range(120):                              # 30 arrivals/h over 4 h
+            s.add_landing({"icao24": f"{0xb00000 + i:06x}", "callsign": f"DAL{i}", "t_utc": T0 - 4 * 3600 + i * 120 + 1})
+        big = normalize_config({"admission": "capacity"})
+        small = normalize_config({"admission": "capacity", "gates": 10, "resources": {k: 4 for k in LS.RTYPES}})
+        _, ib = s.admitted(big, T0)
+        adm, isml = s.admitted(small, T0)
+        self.assertAlmostEqual(ib["arrivals_per_hour"], 30, delta=1)
+        self.assertEqual(ib["one_in"], 1, "the default terminal absorbs ~30/h")
+        self.assertGreater(isml["one_in"], 1)
+        self.assertLess(len(adm), 120)
+        self.assertLessEqual(len(adm) / 4, isml["sustainable"]["per_hour"] * 1.6)
+
+    def test_scenarios_are_sized_from_the_capacity_formula(self):
+        n, c = (LS.sustainable_rate(LS.scenario_config(k))["per_hour"] for k in ("normal", "congestion"))
+        self.assertGreaterEqual(n, LS.TYPICAL_DEMAND)
+        self.assertLess(c, LS.TYPICAL_DEMAND)
+        d = LS.scenario_config("disruption")
+        self.assertEqual(d["gates"], LS.scenario_config("normal")["gates"])
+        self.assertIsNotNone(d["disruption"])
+        self.assertEqual(LS.scenario_config("congestion", "demo")["gates"], LS.scenario_config("normal")["gates"],
+                         "the demonstration keeps the normal terminal and raises the arrival rate")
+
+    def test_disruption_takes_units_out_of_service(self):
+        s = LiveSim(LiveConfig(), train=False)
+        s.set_origin(T0)
+        cid = s.set_config(LS.scenario_config("disruption", "demo"))
+        s.rebuild_run(cid, T0)
+        dis = s.runs[cid]["disruptions"]
+        self.assertEqual({d["rtype"] for d in dis}, {"baggage", "fuel", "tug"})
+        sim = s.runs[cid]["sims"]["fcfs"]
+        self.assertGreater(sum(sim.unit_down_time.values()), 0)
 
 
 if __name__ == "__main__":

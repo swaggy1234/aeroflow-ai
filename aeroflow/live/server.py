@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .config import LiveConfig
 from .feeds import DemoFeed, LiveFeed, ReplayFeed
-from .livesim import LiveSim
+from .livesim import SCENARIOS, LiveSim, normalize_config, scenario_config
 from .arrivals import ArrivalRegister, load_params
 from .observed import observed_digest
 from .opensky import parse_states
@@ -110,7 +110,7 @@ class LiveState:
         while True:
             try:
                 if time.time() - last_slide > 600:
-                    self.sim.mark_all_dirty()
+                    self.sim.mark_all_dirty(live_only=True)
                     last_slide = time.time()
                 t0 = time.time()
                 self.sim.rebuild_dirty(self.feed.now())
@@ -163,7 +163,21 @@ def make_handler(state: LiveState):
 
         def do_GET(self):
             path = self.path.split("?", 1)[0]
-            if path.startswith("/api/state"):
+            if path == "/api/sim":
+                # just the simulated terminal at simulation minute `at` (accelerated playback)
+                q = parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+                try:
+                    at = float(q["at"][0]) if "at" in q else None
+                except ValueError:
+                    at = None
+                now = state.feed.now()
+                try:
+                    body = {"now_utc": now, "sim": state.sim.snapshot(now, q.get("sim", [None])[0], at)}
+                except Exception:
+                    traceback.print_exc()
+                    body = {"now_utc": now, "sim": {"ready": False}}
+                self._send(200, json.dumps(body, default=float).encode(), "application/json")
+            elif path.startswith("/api/state"):
                 q = parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
                 body = state.snapshot(q.get("sim", [None])[0])
                 self._send(200, json.dumps(body, default=float).encode(), "application/json")
@@ -218,6 +232,9 @@ def make_handler(state: LiveState):
                 d = json.loads(self.rfile.read(n) or b"{}")
             except ValueError:
                 return self._send(400, b"bad JSON", "text/plain")
+            if isinstance(d, dict) and d.get("use_scenario") in SCENARIOS:
+                src = d.get("source") if d.get("source") in ("live", "demo") else "live"
+                d = scenario_config(d["use_scenario"], src, normalize_config(d.get("base")))
             cid = state.sim.set_config(d)
             body = {"id": cid, "config": state.sim.runs[cid]["cfg"] if cid in state.sim.runs else None}
             self._send(200, json.dumps(body).encode(), "application/json")
