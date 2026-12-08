@@ -334,8 +334,11 @@ const hm = e => e ? fmtHM.format(new Date(e*1000)) : '—';
 const STATE = {on_ground:'on ground', departed:'departed', lost:'left the feed', approaching:'approaching'};
 async function loadArrivals(){
   try {
-    const r = await fetch(API + '/api/arrivals?target=' + taTarget(), {cache:'no-store'}); const d = await r.json();
-    ARR = d.arrivals || []; drawArrivals();
+    const r = await fetch(API + '/api/arrivals?target=' + taTarget(), {cache:'no-store'});
+    if(!r.ok){ const tb = document.getElementById('tArr');
+      if(tb) tb.innerHTML = `<tr><td colspan="8" class="empty">Arrival analysis is not available from the backend (HTTP ${r.status}); it may still be updating. The map above is unaffected.</td></tr>`;
+      return; }
+    const d = await r.json(); ARR = d.arrivals || []; drawArrivals();
   } catch(e) { /* keep the last table */ }
 }
 function drawArrivals(){
