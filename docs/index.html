@@ -70,7 +70,7 @@ tbody tr{cursor:pointer}
   <div>
     <h1>AeroFlow AI · Live Logan</h1>
     <nav class="pagetabs" aria-label="Pages"><a class="on" href="./" aria-current="page">Live Logan map</a><a href="montecarlo.html">Monte Carlo and scheduling</a></nav>
-    <div class="status" id="status">Connecting to the local AeroFlow server…</div>
+    <div class="status" id="status">Connecting to the AeroFlow server…</div>
   </div>
   <div style="display:flex;gap:16px;align-items:center">
     <span id="mode" class="badge">—</span>
@@ -291,7 +291,9 @@ async function poll(){
     offset = S.now_utc - Date.now()/1000;
     if(!map && S.airport) initMap(S.airport);
     render();
-  }catch(e){ document.getElementById('status').textContent = 'Lost connection to the local AeroFlow server (is it still running?)'; }
+  }catch(e){ document.getElementById('status').textContent = API
+      ? 'Waiting for the AeroFlow server. If nobody has used it for a while it takes about a minute to wake up. The Monte Carlo tab works meanwhile.'
+      : 'Lost connection to the local AeroFlow server (is it still running?)'; }
 }
 setInterval(() => { document.getElementById('clock').textContent = fmt.format(new Date((Date.now()/1000 + offset)*1000)); }, 500);
 document.getElementById('closeDetail').addEventListener('click', () => { selected = null; render(); });
