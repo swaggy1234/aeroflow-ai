@@ -439,6 +439,7 @@ function drawPier(){
   const box = document.getElementById('pier'), cnt = document.getElementById('counters');
   const sim = curSim(), L = liveSim();
   if(!sim || !sim.ready){ box.replaceChildren(el('div',{class:'empty'}, 'The simulated terminal is starting.')); return; }
+  if(!sim.config || !sim.t_range){ box.replaceChildren(el('div',{class:'empty'}, 'The backend is still running an older version of the simulated terminal; it will appear here once the server is updated. Live aircraft above are unaffected.')); return; }
   const c = sim.config, demo = c.source === 'demo';
   if(!cfgFilled || !document.getElementById('cG')){ fillCfgForm(c); cfgFilled = true; }
   if(simCfg && L.is_default && !simPosting && simId !== L.config_id && JSON.stringify(simCfg) !== JSON.stringify(L.config)) postSim(simCfg);   // server restarted or forgot our settings
