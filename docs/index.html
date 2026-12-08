@@ -114,7 +114,7 @@ tbody tr{cursor:pointer}
 <header>
   <div>
     <h1>AeroFlow AI · Live Logan</h1>
-    <nav class="pagetabs" aria-label="Pages"><a class="on" href="./" aria-current="page">Live operations</a><a href="montecarlo.html">How the forecast works</a></nav>
+    <nav class="pagetabs" aria-label="Pages"><a class="on" href="./" aria-current="page" id="tabLive">Live operations</a><a href="#demo" id="tabDemo">Class demo (60×)</a><a href="montecarlo.html">How the forecast works</a></nav>
     <div class="status" id="status">Connecting to the AeroFlow server…</div>
   </div>
   <div style="display:flex;gap:16px;align-items:center">
@@ -169,7 +169,7 @@ tbody tr{cursor:pointer}
   </div>
 </section>
 
-<section class="pier">
+<section class="pier" id="terminal">
   <div class="card">
     <h2>Simulated terminal: conventional vs AI-assisted scheduling <span class="tag t-sim">SIMULATED</span></h2>
     <div class="simwarn"><b>This is not Logan's real terminal.</b> Gates S1, S2, … belong to a simulated terminal whose size, crews, equipment and schedules are settings (the defaults are assumptions). With live arrivals only the aircraft identities and landing times are real (ADS-B); the demonstration uses synthetic aircraft. Logan's actual gate assignments, staffing and equipment are not available in real time and are not modelled.</div>
@@ -707,7 +707,17 @@ async function loadRealDelays(){
 }
 loadRealDelays();
 if(location.hash === '#settings') document.getElementById('simCfg').open = true;
-if(location.hash === '#demo') postSim({use_scenario:'normal', source:'demo'});       // presentation link
+function launchDemo(){                       // Class demo tab / #demo link: synthetic demonstration at 60x
+  PLAY.speed = 60; postSim({use_scenario:'normal', source:'demo'});
+  document.getElementById('tabDemo').classList.add('on'); document.getElementById('tabLive').classList.remove('on');
+  setTimeout(() => document.getElementById('terminal').scrollIntoView({behavior:'smooth', block:'start'}), 300);
+}
+window.addEventListener('hashchange', () => { if(location.hash === '#demo') launchDemo(); });
+document.getElementById('tabLive').addEventListener('click', e => {
+  if(location.pathname.endsWith('/') || location.pathname.endsWith('index.html')){ e.preventDefault(); history.replaceState(null,'',location.pathname); if((cfgNow()||{}).source === 'demo'){ stopPlay(); useScenario('normal','live'); }
+    document.getElementById('tabLive').classList.add('on'); document.getElementById('tabDemo').classList.remove('on'); window.scrollTo({top:0, behavior:'smooth'}); }
+});
+if(location.hash === '#demo') launchDemo();
 else if(simCfg) postSim(simCfg); else poll();
 setInterval(poll, 3000);
 loadArrivals(); setInterval(loadArrivals, 15000); setInterval(() => loadAnalysis(true), 30000);
