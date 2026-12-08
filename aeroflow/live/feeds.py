@@ -21,8 +21,14 @@ class LiveFeed:
     mode = "live"
 
     def __init__(self, cfg, record: bool = True):
-        self.client = OpenSkyClient(cfg)
-        self.interval = cfg.poll_seconds if cfg.authenticated else cfg.anon_poll_seconds
+        if cfg.feed == "adsbfi":
+            from .adsbfi import AdsbFiClient
+            self.client = AdsbFiClient(cfg)
+            self.interval = max(5.0, cfg.poll_seconds)        # adsb.fi allows 1 request per second
+        else:
+            self.client = OpenSkyClient(cfg)
+            self.interval = cfg.poll_seconds if cfg.authenticated else cfg.anon_poll_seconds
+        self.source = getattr(cfg, "feed", "opensky")
         self.rec_path = None
         if record:
             os.makedirs(cfg.record_dir, exist_ok=True)

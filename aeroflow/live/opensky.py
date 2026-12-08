@@ -32,6 +32,7 @@ def parse_states(payload: dict) -> list:
     for sv in payload.get("states") or []:
         d = {k: (sv[i] if i < len(sv) else None) for i, k in enumerate(FIELDS)}
         d["callsign"] = (d["callsign"] or "").strip()
+        d["typecode"] = sv[len(FIELDS)] if len(sv) > len(FIELDS) else None   # only adsb.fi supplies it
         if d["latitude"] is None or d["longitude"] is None:
             continue                       # no position: nothing to plot, never invent one
         out.append(d)

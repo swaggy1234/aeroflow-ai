@@ -1,0 +1,26 @@
+# Render Blueprint: the AeroFlow backend on Render's free web service (no card needed).
+services:
+  - type: web
+    name: aeroflow-ai
+    runtime: python
+    plan: free
+    region: virginia
+    buildCommand: pip install -r requirements.txt && python -m aeroflow.live.prebuild
+    startCommand: python -m aeroflow.live.server --no-record
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: HOST
+        value: 0.0.0.0
+      - key: FEED              # adsb.fi: OpenSky warns it may block cloud providers
+        value: adsbfi
+      - key: POLL_SECONDS
+        value: "30"
+      - key: SAMPLE_ONE_IN     # 1 in 4 landings to the 8-gate simulated pier (all would overflow it)
+        value: "4"
+      - key: MODEL_CACHE
+        value: aeroflow_model.pkl
+      - key: KEEPALIVE         # ping own /healthz every 10 min so the free service keeps polling
+        value: "1"

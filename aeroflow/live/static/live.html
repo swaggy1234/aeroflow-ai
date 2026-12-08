@@ -56,6 +56,9 @@ tbody tr{cursor:pointer}
 .tbtn.on{border-color:var(--acc);background:#123a55}
 .counters{display:flex;flex-wrap:wrap;gap:6px 22px;color:var(--mut);font-size:12px;margin-top:6px}
 .counters b{display:block;color:var(--fg);font:600 15px ui-monospace,Menlo,monospace}
+.pagetabs{display:flex;gap:6px;margin:6px 0 4px}
+.pagetabs a{color:var(--fg);text-decoration:none;border:1px solid var(--line);border-radius:4px;padding:4px 10px;background:var(--panel2);font-size:12.5px}
+.pagetabs a.on{border-color:var(--acc);background:#123a55;font-weight:600}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mut);font-size:11.5px}
 .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .empty{color:var(--mut);font-size:12px;padding:6px 0}
@@ -65,10 +68,10 @@ tbody tr{cursor:pointer}
 <header>
   <div>
     <h1>AeroFlow AI · Live Logan</h1>
+    <nav class="pagetabs" aria-label="Pages"><a class="on" href="./" aria-current="page">Live Logan map</a><a href="montecarlo.html">Monte Carlo and scheduling</a></nav>
     <div class="status" id="status">Connecting to the local AeroFlow server…</div>
   </div>
   <div style="display:flex;gap:16px;align-items:center">
-    <a href="/montecarlo" style="color:var(--fg);text-decoration:none;border:1px solid var(--line);border-radius:4px;padding:4px 10px;background:var(--panel2)">Monte Carlo and scheduling →</a>
     <span id="mode" class="badge">—</span>
     <div><div class="clock" id="clock">--:--:--</div><div class="note" style="margin:2px 0 0">Boston local time</div></div>
   </div>
@@ -77,7 +80,7 @@ tbody tr{cursor:pointer}
 <main>
   <div class="card">
     <h2>Aircraft within ~80 km of Logan</h2>
-    <p class="note">Positions from OpenSky ADS-B (<span class="tag t-live">LIVE</span>). Status labels such as "approach" are inferred from altitude, climb rate and heading (<span class="tag t-inf">INFERRED</span>). Faded = position older than 60 s. Click an aircraft for details.</p>
+    <p class="note">Positions from <span id="srcname">OpenSky</span> ADS-B (<span class="tag t-live">LIVE</span>). Status labels such as "approach" are inferred from altitude, climb rate and heading (<span class="tag t-inf">INFERRED</span>). Faded = position older than 60 s. Click an aircraft for details.</p>
     <div id="map"></div>
     <div id="detail"><button type="button" id="closeDetail" aria-label="Close">×</button><h3 id="dTitle">—</h3><dl id="dBody"></dl></div>
     <div class="legend" style="margin-top:8px">
@@ -130,6 +133,8 @@ const C = {bg:'#0a1424',fg:'#dbe6f5',mut:'#8ca2c2',line:'#1f3352',panel2:'#13233
 const SCOL = {approach:'#4cc3ff', ground_airport:'#3ecf8e', departing:'#c084fc'};
 const RT = ['boarding','baggage','cleaning','catering','fuel','inspection','tug'];
 const RCOL = {boarding:'#4cc3ff',baggage:'#a78bfa',cleaning:'#3ecf8e',catering:'#f2b84b',fuel:'#ff8a5b',inspection:'#e879f9',tug:'#94a3b8'};
+const API = window.AEROFLOW_API || '';                 // set in the GitHub Pages copy; '' = this server
+const SRC = {opensky:'OpenSky', adsbfi:'adsb.fi'};
 const MODES = {live:'Live · OpenSky', cached_replay:'Cached replay · not live', synthetic_demo:'Synthetic demo · not real aircraft'};
 let S = null, selected = null, pierPol = 'ai', map = null, markers = {}, aptMarker = null, offset = 0;
 
@@ -150,7 +155,7 @@ function planeIcon(a){
 function initMap(apt){
   if(typeof L === 'undefined'){ document.getElementById('map').textContent = 'Map library could not load (no internet for the map tiles). Aircraft lists still update.'; return; }
   map = L.map('map', {zoomControl:true, attributionControl:true}).setView([apt.lat, apt.lon], 9);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:14, attribution:'© OpenStreetMap contributors · aircraft data © OpenSky Network'}).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:14, attribution:'© OpenStreetMap contributors · aircraft data © OpenSky Network / adsb.fi (see the badge)'}).addTo(map);
   aptMarker = L.circleMarker([apt.lat, apt.lon], {radius:6, color:'#fff', weight:2, fillColor:C.acc, fillOpacity:1}).addTo(map).bindTooltip('BOS · Boston Logan');
   for(const km of [10, 25, 50]) L.circle([apt.lat, apt.lon], {radius:km*1000, color:'#2b4266', weight:1, fill:false, dashArray:'4 4'}).addTo(map);
 }
@@ -208,7 +213,8 @@ function drawDetail(){
   add('Rough ETA', a.eta_min!=null ? a.eta_min+' min' : null, ['t-inf','INFERRED']);
   add('Last contact', a.age_s+' s ago' + (a.stale?' (stale)':''));
   add('Registered in', a.origin_country);
-  add('Aircraft type', 'not provided by OpenSky', ['t-asm','UNAVAILABLE']);
+  if(a.typecode) add('Aircraft type', a.typecode + ' (adsb.fi aircraft database)', ['t-live','FEED']);
+  else add('Aircraft type', 'not provided by OpenSky', ['t-asm','UNAVAILABLE']);
   add('Simulated pier', a.sampled ? 'selected if it lands' : 'not selected');
 }
 
@@ -262,13 +268,15 @@ function drawPier(){
 
 function drawStatus(){
   const st = S.status, now = S.now_utc;
-  const m = document.getElementById('mode'); m.textContent = MODES[st.mode] || st.mode; m.className = 'badge b-'+st.mode;
+  const m = document.getElementById('mode'); m.textContent = st.mode==='live' ? 'Live · ' + (SRC[st.source] || 'OpenSky') : (MODES[st.mode] || st.mode); m.className = 'badge b-'+st.mode;
   const box = document.getElementById('status'); box.replaceChildren();
+  const sn = document.getElementById('srcname'); if(sn) sn.textContent = SRC[st.source] || 'OpenSky';
   const item = (label, val, cls) => { const s = el('span',{}, label+' '); const b = el('b', cls?{class:cls}:{}, val); s.append(b); box.append(s); };
   item('Last good update:', st.last_ok_utc ? Math.round(now - st.last_ok_utc)+' s ago' : 'none yet', st.last_ok_utc && now-st.last_ok_utc > 3*st.interval_s ? 'err' : null);
   item('Polling every', Math.round(st.interval_s)+' s');
   item('Aircraft in view:', String(S.aircraft.length));
-  if(st.mode==='live') item('OpenSky:', (st.authenticated?'authenticated':'anonymous') + (st.credits_remaining!=null?' · '+st.credits_remaining+' credits left':''));
+  if(st.mode==='live' && st.source==='adsbfi') item('Source:', 'adsb.fi open data (non-commercial use)');
+  else if(st.mode==='live') item('OpenSky:', (st.authenticated?'authenticated':'anonymous') + (st.credits_remaining!=null?' · '+st.credits_remaining+' credits left':''));
   if(st.mode==='cached_replay') item('Recording from', st.recorded_at || '—');
   if(st.error) item('Feed error:', st.error, 'err');
 }
@@ -277,7 +285,7 @@ function render(){ if(!S) return; drawStatus(); drawMap(); drawTables(); drawDet
 
 async function poll(){
   try{
-    const r = await fetch('/api/state', {cache:'no-store'});
+    const r = await fetch(API + '/api/state', {cache:'no-store'});
     S = await r.json();
     offset = S.now_utc - Date.now()/1000;
     if(!map && S.airport) initMap(S.airport);

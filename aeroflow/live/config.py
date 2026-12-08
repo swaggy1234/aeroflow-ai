@@ -36,7 +36,8 @@ class LiveConfig:
     anon_poll_seconds: float = 240.0    # anonymous: 400 credits/day -> about every 4 minutes
     sample_one_in: int = 8              # 1 in N real landings is handed to the simulated pier
     taxi_in_min: float = 6.0            # assumption: landing -> in-block
-    host: str = "127.0.0.1"
+    host: str = "127.0.0.1"             # HOST=0.0.0.0 on a hosting platform
+    feed: str = "opensky"               # "opensky" or "adsbfi" (FEED=...); the hosted copy uses adsbfi
     port: int = 8765
     aircraft_db_csv: str = ""           # optional CSV with columns icao24,typecode
     record_dir: str = "data/recordings"
@@ -55,6 +56,8 @@ class LiveConfig:
         c.poll_seconds = float(os.environ.get("POLL_SECONDS", c.poll_seconds))
         c.sample_one_in = max(1, int(os.environ.get("SAMPLE_ONE_IN", c.sample_one_in)))
         c.port = int(os.environ.get("PORT", c.port))
+        c.host = os.environ.get("HOST", c.host)
+        c.feed = os.environ.get("FEED", c.feed).strip().lower()
         c.aircraft_db_csv = os.environ.get("AIRCRAFT_DB_CSV", "")
         return c
 

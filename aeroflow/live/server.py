@@ -10,6 +10,7 @@ only ever receives processed data. The page always shows which mode is running.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import os
 import threading
@@ -26,6 +27,16 @@ from .tracker import Tracker
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 REPORTS = "reports"                     # where history.py writes its results (relative to the project)
+SNAPSHOT = os.path.join("docs", "observed.json")   # saved copy shipped with the website / hosted app
+
+
+def observed_or_snapshot() -> dict:
+    """Reports on this machine if any, otherwise the saved snapshot (labelled as such on the page)."""
+    d = observed_digest(REPORTS)
+    if not d["sources"] and os.path.exists(SNAPSHOT):
+        with open(SNAPSHOT, encoding="utf-8") as f:
+            d = json.load(f)
+    return d
 
 
 class LiveState:
@@ -33,7 +44,7 @@ class LiveState:
         self.cfg, self.feed, self.sim = cfg, feed, sim
         self.tracker = Tracker(cfg)
         self.lock = threading.Lock()
-        self.status = {"mode": feed.mode, "last_ok_utc": None, "last_attempt_utc": None, "error": None,
+        self.status = {"mode": feed.mode, "source": getattr(feed, "source", None), "source": getattr(feed, "source", None), "last_ok_utc": None, "last_attempt_utc": None, "error": None,
                        "credits_remaining": None, "authenticated": cfg.authenticated, "polls": 0,
                        "interval_s": feed.interval}
         self.sim.set_origin(feed.now())
@@ -52,6 +63,8 @@ class LiveState:
             self.status["last_attempt_utc"] = now
             self.status["error"] = meta.get("error")
             self.status["credits_remaining"] = meta.get("credits_remaining", self.status["credits_remaining"])
+            if "source" in meta:
+                self.status["source"] = meta["source"]
             for k in ("recording", "file", "recorded_at", "recorded_until"):
                 if k in meta:
                     self.status[k] = meta[k]
@@ -90,9 +103,19 @@ def make_handler(state: LiveState):
             pass
 
         def _send(self, code, body: bytes, ctype: str):
+            if len(body) > 1024 and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+                body = gzip.compress(body, 5)              # ~10x smaller: saves the host's bandwidth
+                gz = True
+            else:
+                gz = False
             self.send_response(code)
             self.send_header("Content-Type", ctype)
+            if gz:
+                self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            # read-only public data: let the GitHub Pages copy of the pages call this API
+            self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
             self.wfile.write(body)
 
@@ -105,7 +128,9 @@ def make_handler(state: LiveState):
             if path.startswith("/api/state"):
                 self._send(200, json.dumps(state.snapshot(), default=float).encode(), "application/json")
             elif path == "/api/observed":
-                self._send(200, json.dumps(observed_digest(REPORTS), default=float).encode(), "application/json")
+                self._send(200, json.dumps(observed_or_snapshot(), default=float).encode(), "application/json")
+            elif path == "/healthz":
+                self._send(200, b"ok", "text/plain")
             elif path in ("/", "/index.html"):
                 self._file("live.html", "text/html; charset=utf-8")
             elif path in ("/montecarlo", "/montecarlo.html"):
@@ -115,6 +140,26 @@ def make_handler(state: LiveState):
             else:
                 self._send(404, b"not found", "text/plain")
     return H
+
+
+def keep_awake() -> None:
+    """Render's free plan sleeps after 15 min without requests, which would stop the polling.
+    With KEEPALIVE=1 the server requests its own public /healthz every 10 min (Render sets
+    RENDER_EXTERNAL_URL). One service running all month stays inside the free 750 hours."""
+    base = os.environ.get("RENDER_EXTERNAL_URL") or os.environ.get("PUBLIC_URL")
+    if os.environ.get("KEEPALIVE") != "1" or not base:
+        return
+
+    def run():
+        import urllib.request
+        while True:
+            time.sleep(600)
+            try:
+                urllib.request.urlopen(base.rstrip("/") + "/healthz", timeout=30).read()
+            except Exception as e:
+                print(f"keep-awake ping failed: {e}", flush=True)
+    threading.Thread(target=run, daemon=True).start()
+    print(f"Keep-awake: pinging {base}/healthz every 10 min", flush=True)
 
 
 def main(argv=None):
@@ -133,13 +178,16 @@ def main(argv=None):
         feed = ReplayFeed(a.replay, speed=a.speed)
     else:
         feed = LiveFeed(cfg, record=not a.no_record)
-        if not cfg.authenticated:
+        if cfg.feed == "adsbfi":
+            print(f"Live feed: adsb.fi open data (polling every {int(feed.interval)} s).")
+        elif not cfg.authenticated:
             print("No OpenSky credentials found: running ANONYMOUS (400 credits/day, polling every "
                   f"{int(cfg.anon_poll_seconds)} s). Add OPENSKY_CLIENT_ID/SECRET to .env for 30 s updates.")
     print("Training the task-duration model on synthetic data (a few seconds)...")
     sim = LiveSim(cfg)
     state = LiveState(cfg, feed, sim)
     threading.Thread(target=state.loop, daemon=True).start()
+    keep_awake()
     srv = ThreadingHTTPServer((cfg.host, cfg.port), make_handler(state))
     print(f"AeroFlow live [{feed.mode}] -> http://{cfg.host}:{cfg.port}   (Ctrl+C to stop)")
     try:

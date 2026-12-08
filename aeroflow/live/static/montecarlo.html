@@ -85,7 +85,7 @@ svg .lbl{fill:var(--fg)}
     <h1>AeroFlow AI · Turnaround probability and scheduling</h1>
     <div class="note">Boston Logan · SCHM 3310 · Monte Carlo model following Professor Huq's guidance</div>
   </div>
-  <nav aria-label="Pages"><a href="/">Live Logan map</a><a class="on" href="/montecarlo" aria-current="page">Monte Carlo and scheduling</a></nav>
+  <nav aria-label="Pages"><a href="./">Live Logan map</a><a class="on" href="montecarlo.html" aria-current="page">Monte Carlo and scheduling</a></nav>
   <div id="livestrip">Live tracker: checking…</div>
 </header>
 
@@ -503,9 +503,9 @@ function renderML(B) {
 
 // ------------------------------------------------------------------ section 5: observed data
 let OBS = null, obsIdx = 0, OBS_SNAPSHOT = null;
-const STATIC_SITE = !!window.AEROFLOW_STATIC;          // set only in the published website copy (docs/)
+const API = window.AEROFLOW_API || '';                 // set in the GitHub Pages copy; '' = this server
 async function loadObserved() {
-  const urls = STATIC_SITE ? ['observed.json'] : ['/api/observed', 'observed.json'];
+  const urls = [API + '/api/observed', 'observed.json'];
   OBS = null;
   for (const u of urls) {
     try {
@@ -513,7 +513,7 @@ async function loadObserved() {
       if (!r.ok) continue;
       const d = await r.json();
       OBS = d.sources.filter(s => !s.error && s.ground_min && s.ground_min.length);
-      OBS_SNAPSHOT = u === 'observed.json' ? (d.snapshot_local || 'an earlier date') : null;
+      OBS_SNAPSHOT = d.snapshot_local || (u === 'observed.json' ? 'an earlier date' : null);
       break;
     } catch (e) { /* try the next source */ }
   }
@@ -526,7 +526,7 @@ function renderObserved() {
   const o = OBS[Math.min(obsIdx, OBS.length - 1)], g = o.real_ground_min, taxi = (o.taxi_in_min || 0) + (o.taxi_out_min || 0);
   const implied = Math.round(g.median - taxi), dt = e => e ? new Date(e * 1000).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
   const tabs = OBS.length > 1 ? `<div class="obs-tabs">${OBS.map((s, i) => `<button data-i="${i}" class="${i === obsIdx ? 'on' : ''}">${esc(s.name)}</button>`).join('')}</div>` : '';
-  box.innerHTML = tabs + (OBS_SNAPSHOT ? `<p class="note"><span class="tag t-asm">SAVED SNAPSHOT</span> This online copy shows the real Logan data as saved on ${esc(OBS_SNAPSHOT)}. The live tracker runs on a laptop with the AeroFlow server.</p>` : '') + (o.synthetic ? `<p class="err"><b>${esc(o.data_label)} TEST DATA:</b> this report was built from synthetic data, not real Logan traffic.</p>` : '') +
+  box.innerHTML = tabs + (OBS_SNAPSHOT ? `<p class="note"><span class="tag t-asm">SAVED SNAPSHOT</span> These are the real Logan ground times as saved on ${esc(OBS_SNAPSHOT)} from the multi-day recording; the online copy does not record.</p>` : '') + (o.synthetic ? `<p class="err"><b>${esc(o.data_label)} TEST DATA:</b> this report was built from synthetic data, not real Logan traffic.</p>` : '') +
     `<p>${esc(o.name)} · ${dt(o.window_start_utc)} → ${dt(o.window_end_utc)} (${o.window_hours} h, ${o.gap_hours ?? 0} h of gaps) · report generated ${esc(o.generated_local || '—')}. Each real aircraft's landing is paired with its next takeoff, keeping ${o.min_turn_min}–${o.max_turn_min} min on the ground.</p>` +
     `<div class="tiles">${tile('Real turnarounds paired', String(o.pairs), `${o.events?.landings ?? '—'} landings, ${o.events?.departures ?? '—'} takeoffs inferred`, COL.obs)}` +
     tile('Real ground time, median', f1(g.median) + ' min', `10th–90th percentile ${f1(g.p10)}–${f1(g.p90)} min`) +
@@ -540,18 +540,14 @@ function renderObserved() {
   $('useReal').onclick = () => { CFG.schedTurn = Math.max(30, Math.min(120, implied)); $('schedTurn').value = CFG.schedTurn; $('o-schedTurn').textContent = CFG.schedTurn; schedule(0); };
 }
 async function liveStrip() {
-  if (STATIC_SITE) {
-    $('livestrip').innerHTML = 'Online copy: the live tracker runs on a laptop with the AeroFlow server' + (window.AEROFLOW_REPO ? ` (<a href="${esc(window.AEROFLOW_REPO)}#run-it-yourself">how to run it</a>)` : '') + '.';
-    return;
-  }
   try {
-    const r = await fetch('/api/state', { cache: 'no-store' }); const d = await r.json(), st = d.status || {};
-    const mode = st.mode || 'live', n = (d.aircraft || []).length, ev = (d.events || []).filter(e => e.kind === 'landing');
+    const r = await fetch(API + '/api/state', { cache: 'no-store' }); const d = await r.json(), st = d.status || {};
+    const mode = st.mode || 'live', srcName = st.source === 'adsbfi' ? 'adsb.fi' : 'OpenSky', n = (d.aircraft || []).length, ev = (d.events || []).filter(e => e.kind === 'landing');
     const last = ev.length ? ev[ev.length - 1] : null;
-    const tag = mode === 'live' ? '<span class="tag t-obs">OBSERVED · LIVE</span>' : mode === 'cached_replay' ? '<span class="tag t-inf">RECORDED REPLAY</span>'
+    const tag = mode === 'live' ? `<span class="tag t-obs">OBSERVED · LIVE · ${srcName.toUpperCase()}</span>` : mode === 'cached_replay' ? '<span class="tag t-inf">RECORDED REPLAY</span>'
               : '<span class="tag t-sim">SYNTHETIC DEMO</span>';
     $('livestrip').innerHTML = `Live tracker: <b>${n}</b> aircraft near Logan` + (last ? ` · last inferred landing <b>${esc(last.callsign || last.icao24)}</b>` : '') + ' · ' + tag;
-  } catch (e) { $('livestrip').textContent = 'Live tracker not reachable (start the AeroFlow server for real aircraft data).'; }
+  } catch (e) { $('livestrip').textContent = 'Live tracker not reachable right now (the server may be starting up). The simulations below still work.'; }
 }
 
 // ------------------------------------------------------------------ run orchestration
@@ -593,13 +589,8 @@ async function runAll() {
   } finally { if (my === token) $('run').disabled = false; }
 }
 
-if (STATIC_SITE) {                                       // no server online: point the map link at the instructions
-  const a = document.querySelector('nav a[href="/"]');
-  if (a) { if (window.AEROFLOW_REPO) { a.href = window.AEROFLOW_REPO + '#run-it-yourself'; a.textContent = 'Live Logan map (runs locally)'; } else a.remove(); }
-  const m = document.querySelector('nav a.on'); if (m) m.href = '#';
-}
 buildControls();
-loadObserved(); liveStrip(); if (!STATIC_SITE) setInterval(liveStrip, 30000);
+loadObserved(); liveStrip(); setInterval(liveStrip, 30000);
 runAll();
 </script>
 </body>

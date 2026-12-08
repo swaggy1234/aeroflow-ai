@@ -1,11 +1,14 @@
-"""Build the public website copy of the Monte Carlo page into docs/ (served by GitHub Pages).
+"""Build the GitHub Pages copy of the app into docs/.
 
-    ~/anaconda3/bin/python scripts/build_pages.py
+    ~/anaconda3/bin/python scripts/build_pages.py --api https://USER-aeroflow-ai.hf.space
 
-Copies aeroflow/live/static/montecarlo.html and mc_engine.js, and saves a snapshot of the
-observed Logan ground times (summary statistics and ground-time minutes only, from reports/)
-as docs/observed.json. Raw OpenSky recordings are never copied.
+docs/index.html (live map) and docs/montecarlo.html are the same pages the Python server
+serves, with one line added that tells them where the hosted backend is (--api). The
+Monte Carlo page runs entirely in the browser. docs/observed.json is a snapshot of the real
+Logan ground times (summary statistics and minutes only, from reports/); raw OpenSky
+recordings are never copied.
 """
+import argparse
 import json
 import os
 import shutil
@@ -17,30 +20,44 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from aeroflow.live.observed import observed_digest  # noqa: E402
 
-REPO = "https://github.com/swaggy1234/aeroflow-ai"
 STATIC = os.path.join(ROOT, "aeroflow", "live", "static")
 DOCS = os.path.join(ROOT, "docs")
+API_FILE = os.path.join(ROOT, "scripts", "pages_api_url.txt")
 
 
-def main():
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--api", help="URL of the hosted backend (remembered in scripts/pages_api_url.txt)")
+    ap.add_argument("--keep-snapshot", action="store_true", help="do not refresh docs/observed.json")
+    a = ap.parse_args(argv)
+    api = a.api
+    if api:
+        with open(API_FILE, "w") as f:
+            f.write(api.rstrip("/") + "\n")
+    elif os.path.exists(API_FILE):
+        api = open(API_FILE).read().strip()
+    api = (api or "").rstrip("/")
     os.makedirs(DOCS, exist_ok=True)
-    with open(os.path.join(STATIC, "montecarlo.html"), encoding="utf-8") as f:
-        html = f.read()
-    flag = f'<script>window.AEROFLOW_STATIC = true; window.AEROFLOW_REPO = {json.dumps(REPO)};</script>\n'
-    marker = '<script src="mc_engine.js"></script>'
-    assert marker in html, "page layout changed: update build_pages.py"
-    with open(os.path.join(DOCS, "index.html"), "w", encoding="utf-8") as f:
-        f.write(html.replace(marker, flag + marker))
+    cfg = f'<script>window.AEROFLOW_API = {json.dumps(api)};</script>\n</head>'
+    for src, dst in (("live.html", "index.html"), ("montecarlo.html", "montecarlo.html")):
+        with open(os.path.join(STATIC, src), encoding="utf-8") as f:
+            html = f.read()
+        assert html.count("</head>") == 1, f"{src}: page layout changed, update build_pages.py"
+        with open(os.path.join(DOCS, dst), "w", encoding="utf-8") as f:
+            f.write(html.replace("</head>", cfg))
     shutil.copy(os.path.join(STATIC, "mc_engine.js"), os.path.join(DOCS, "mc_engine.js"))
+    snap = os.path.join(DOCS, "observed.json")
     d = observed_digest(os.path.join(ROOT, "reports"))
-    for s in d["sources"]:
-        s.pop("file", None)                      # local paths mean nothing online
-    d["snapshot_local"] = datetime.now(ZoneInfo("America/New_York")).strftime("%b %d, %Y %H:%M %Z")
-    with open(os.path.join(DOCS, "observed.json"), "w", encoding="utf-8") as f:
-        json.dump(d, f, default=float)
+    if a.keep_snapshot or (not d["sources"] and os.path.exists(snap)):
+        print("Kept the existing docs/observed.json")
+    else:
+        for s in d["sources"]:
+            s.pop("file", None)                  # local paths mean nothing online
+        d["snapshot_local"] = datetime.now(ZoneInfo("America/New_York")).strftime("%b %d, %Y %H:%M %Z")
+        with open(snap, "w", encoding="utf-8") as f:
+            json.dump(d, f, default=float)
     open(os.path.join(DOCS, ".nojekyll"), "w").close()
-    print(f"Wrote docs/ ({len(d['sources'])} observed source(s), "
-          f"{sum(len(s.get('ground_min', [])) for s in d['sources'])} ground times)")
+    print(f"Wrote docs/ (backend: {api or 'same origin'})")
 
 
 if __name__ == "__main__":

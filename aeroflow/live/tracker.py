@@ -158,7 +158,7 @@ class Tracker:
                 "on_ground": bool(s["on_ground"]), "dist_km": round(s["dist_km"], 1),
                 "eta_min": (round(s["dist_km"] * 1000 / spd / 60, 1) if t.status == "approach" and spd else None),
                 "status": t.status, "age_s": round(age), "stale": age > STALE_S,
-                "origin_country": s["origin_country"], "squawk": s["squawk"],
+                "origin_country": s["origin_country"], "squawk": s["squawk"], "typecode": s.get("typecode"),
                 "trail": list(t.trail), "sampled": sampled(t.icao24, self.cfg.sample_one_in),
                 "landed_utc": t.landed_at, "departed_utc": t.departed_at,
             })

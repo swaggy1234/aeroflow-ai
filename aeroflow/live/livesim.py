@@ -48,6 +48,24 @@ def load_types(path: str) -> Dict[str, str]:
     return out
 
 
+def train_estimator():
+    """Model B on synthetic data (about a minute on one core)."""
+    X, y, _ = mb.dataset(range(1000, 1080))
+    est = mb.MLEstimator().fit(X, y)
+    est.cv = mb.path_cv(est, range(1200, 1215))
+    return est
+
+
+def load_or_train_estimator():
+    """MODEL_CACHE=path: load the model trained at build time (hosting with a small CPU), else train."""
+    path = os.environ.get("MODEL_CACHE")
+    if path and os.path.exists(path):
+        import pickle
+        with open(path, "rb") as f:
+            return pickle.load(f)
+    return train_estimator()
+
+
 class LiveSim:
     def __init__(self, cfg, train: bool = True):
         self.cfg = cfg
@@ -59,9 +77,7 @@ class LiveSim:
         self.sims: Dict[str, object] = {}
         self.ml = None
         if train:
-            X, y, _ = mb.dataset(range(1000, 1080))
-            self.ml = mb.MLEstimator().fit(X, y)
-            self.ml.cv = mb.path_cv(self.ml, range(1200, 1215))
+            self.ml = load_or_train_estimator()
 
     def set_origin(self, now_epoch: float) -> None:
         local = datetime.fromtimestamp(now_epoch, self.tz)
