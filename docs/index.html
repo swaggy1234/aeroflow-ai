@@ -68,6 +68,8 @@ tbody tr{cursor:pointer}
 .btn{background:#123a55;color:var(--fg);border:1px solid var(--acc);border-radius:4px;padding:3px 10px;cursor:pointer;font:inherit;font-size:12px}
 .btn.ghost{background:none;border-color:var(--line)}
 #pierWrap{overflow-x:auto;margin-top:8px}
+.realbox{border:1px solid #1f4a3a;background:#0c2a22;border-radius:5px;padding:7px 10px;font-size:12px;margin:0 0 8px}
+.realbox b{color:#7fe0b4}
 .simbar{display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 4px}
 .seg{display:flex;align-items:center;gap:0;flex-wrap:wrap}
 .seglab{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-right:8px}
@@ -112,7 +114,7 @@ tbody tr{cursor:pointer}
 <header>
   <div>
     <h1>AeroFlow AI · Live Logan</h1>
-    <nav class="pagetabs" aria-label="Pages"><a class="on" href="./" aria-current="page">Live Logan map</a><a href="montecarlo.html">Monte Carlo and scheduling</a></nav>
+    <nav class="pagetabs" aria-label="Pages"><a class="on" href="./" aria-current="page">Live operations</a><a href="montecarlo.html">How the forecast works</a></nav>
     <div class="status" id="status">Connecting to the AeroFlow server…</div>
   </div>
   <div style="display:flex;gap:16px;align-items:center">
@@ -171,6 +173,7 @@ tbody tr{cursor:pointer}
   <div class="card">
     <h2>Simulated terminal: conventional vs AI-assisted scheduling <span class="tag t-sim">SIMULATED</span></h2>
     <div class="simwarn"><b>This is not Logan's real terminal.</b> Gates S1, S2, … belong to a simulated terminal whose size, crews, equipment and schedules are settings (the defaults are assumptions). With live arrivals only the aircraft identities and landing times are real (ADS-B); the demonstration uses synthetic aircraft. Logan's actual gate assignments, staffing and equipment are not available in real time and are not modelled.</div>
+    <div id="realDelays" class="realbox"></div>
     <div class="simbar">
       <div class="seg" role="group" aria-label="Arrivals"><span class="seglab">Arrivals</span>
         <button type="button" data-src="live">Live Logan arrivals</button><button type="button" data-src="demo">Demonstration (synthetic, reproducible)</button></div>
@@ -664,7 +667,7 @@ function drawAnalysis(){
   const kind = {observed_landing:'inferred touchdown', on_ground_at_start:'on the ground when tracking began (first sighting)', predicted_landing:'PREDICTED from the approach ETA'}[e.landing_kind];
   const fresh = live ? `${live.age_s} s ago${live.stale?' (stale)':''}` : (e.last_seen_utc ? `last seen ${hm(e.last_seen_utc)}` : '—');
   const tp = TA.task_params, crit = TA.criticality;
-  const lab = `montecarlo.html?category=${encodeURIComponent(c.key)}&target=${TA.target_min}`;
+  const lab = `montecarlo.html?icao=${encodeURIComponent(TA.event.icao24)}&category=${encodeURIComponent(c.key)}&target=${TA.target_min}`;
   box.innerHTML = `<h3>${escH(e.callsign)} ${e.airline?'· '+escH(e.airline):''} <span class="tag t-live">LIVE</span></h3>
   <h4>Observed</h4><dl class="ta-kv">
     <dt>ICAO24</dt><dd class="mono">${escH(e.icao24)}</dd>
@@ -683,16 +686,26 @@ function drawAnalysis(){
     <div class="ta-tile"><span>Ready (incl. taxi-in)</span><b>${hm(TA.ready_utc.p50)}</b><span>P90 ${hm(TA.ready_utc.p90)} · P95 ${hm(TA.ready_utc.p95)}</span></div>
   </div>
   ${histSvg(TA.hist.parallel, TA.target_min, '#338ced', 'Simulated parallel turnaround distribution for ' + e.callsign)}
-  <p class="note">Parallel model (unlimited crews). The professor's sequential model on the same draws: mean ${Q.mean} min, P(over target) ${pctS(Q.p_exceed_target)}. That model adds up all the work, so it overstates elapsed time when tasks overlap.</p>
+  <p class="note">Parallel model (unlimited crews). The sequential model (all tasks one after another) on the same draws: mean ${Q.mean} min, P(over target) ${pctS(Q.p_exceed_target)}. That model adds up all the work, so it overstates elapsed time when tasks overlap.</p>
   <h4>Critical path and task parameters</h4>
   <p class="note">Most frequent critical path: <b>${escH(TA.paths[0].path)}</b> (${pctS(TA.paths[0].share)} of runs)${TA.paths[1]?`; next: ${escH(TA.paths[1].path)} (${pctS(TA.paths[1].share)})`:''}.</p>
   <div class="scroll" style="max-height:190px"><table><thead><tr><th>Task</th><th class="num">min/likely/max</th><th class="num">Critical</th><th>Evidence</th></tr></thead><tbody>
   ${Object.entries(tp).map(([k,t]) => `<tr title="${escH(t.source)}${t.page?' · '+escH(t.page):''}${t.derivation?' · '+escH(t.derivation):''}"><td>${escH(t.label)}</td><td class="num">${t.min}/${t.mode}/${t.max}</td><td class="num">${pctS(crit[k])}</td><td><span class="tag ${t.evidence==='assumed'?'t-asm':'t-inf'}">${escH(t.evidence.replace(/_/g,' ').toUpperCase())}</span> ${escH(t.confidence)}</td></tr>`).join('')}
   </tbody></table></div>
-  <p class="note">Category: <b>${escH(c.label)}</b> (${escH(c.basis)}). Hover a task for its source. <a href="${lab}">Open this aircraft's category in the Monte Carlo lab →</a></p>`;
+  <p class="note">Category: <b>${escH(c.label)}</b> (${escH(c.basis)}). Hover a task for its source. <a href="${lab}">See how this forecast is built, step by step →</a></p>`;
 }
 document.getElementById('taTarget').addEventListener('change', () => { loadArrivals(); loadAnalysis(true); });
 
+async function loadRealDelays(){
+  const box = document.getElementById('realDelays'); if(!box) return;
+  let d = null;
+  for(const u of [API + '/empirical.json', 'empirical.json']){ try{ const r = await fetch(u); if(r.ok){ d = await r.json(); break; } }catch(e){} }
+  if(!d || !d.distributions){ box.style.display = 'none'; return; }
+  const D = d.distributions, dep = D.outbound_departure_delay, g = D.gate_ground_time.overall, sg = D.scheduled_ground_time.overall, m = d.months_used;
+  box.innerHTML = `<span class="tag t-live">REAL</span> <b>Real delays at Logan</b> (U.S. DOT on-time records, ${m[0]} to ${m[m.length-1]}, ${g.n.toLocaleString('en-US')} turnarounds): <b>${Math.round(100*dep.D15_rate)}%</b> of departures left 15+ min late; average departure delay <b>${dep.overall.mean} min</b> (median ${dep.overall.p50} min: most leave on time, a few leave very late); median time at the gate <b>${g.p50} min</b> against a median scheduled ${sg.p50} min. `
+    + `<span class="note">Why the terminal below is simulated: today's real delays need each flight's scheduled departure, gate and crew records, which are not public in real time (ADS-B shows only positions, and the DOT records appear about two months later). So the terminal uses assumed schedules and simulated crews, and its delays are SIMULATED.</span>`;
+}
+loadRealDelays();
 if(location.hash === '#settings') document.getElementById('simCfg').open = true;
 if(location.hash === '#demo') postSim({use_scenario:'normal', source:'demo'});       // presentation link
 else if(simCfg) postSim(simCfg); else poll();

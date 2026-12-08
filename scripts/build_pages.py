@@ -46,6 +46,7 @@ def main(argv=None):
         with open(os.path.join(DOCS, dst), "w", encoding="utf-8") as f:
             f.write(html.replace("</head>", cfg))
     shutil.copy(os.path.join(STATIC, "mc_engine.js"), os.path.join(DOCS, "mc_engine.js"))
+    shutil.copy(os.path.join(ROOT, "aeroflow", "config", "task_params.json"), os.path.join(DOCS, "task_params.json"))
     snap = os.path.join(DOCS, "observed.json")
     d = observed_digest(os.path.join(ROOT, "reports"))
     if a.keep_snapshot or (not d["sources"] and os.path.exists(snap)):

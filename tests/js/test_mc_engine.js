@@ -19,7 +19,7 @@ test('triangular sampler matches the mean and variance formulas', () => {
   assert.ok(d.min >= 4 && d.max <= 15);
 });
 
-test('sequential sum: Monte Carlo agrees with the professor formula', () => {
+test('sequential sum: Monte Carlo agrees with the analytic formula', () => {
   const s = MC.runSingle(T, 20000, 3, 60);
   close(s.seqStats.mean, s.analytic.mean, 0.15, 'mean');
   close(s.seqStats.variance / s.analytic.variance, 1, 0.04, 'variance ratio');

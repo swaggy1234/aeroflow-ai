@@ -1,7 +1,7 @@
 /* AeroFlow AI: turnaround Monte Carlo and scheduling engine (no DOM; used by montecarlo.html and the tests).
 
    Techniques, named honestly:
-     PROBABILITY   Monte Carlo simulation of triangular task durations (the professor's model and extensions)
+     PROBABILITY   Monte Carlo simulation of triangular task durations (the sequential baseline and extensions)
      OPTIMIZATION  Hungarian algorithm: assigns free crews/equipment to waiting tasks at each decision moment,
                    subject to precedence, capacity and no-pushback-before-schedule constraints
      ML            ordinary least-squares regression that predicts task durations from passengers and bags,
@@ -113,7 +113,7 @@
   }
 
   // ------------------------------------------------------------------ part 1 and 2: one aircraft
-  /* Draws N x n durations once. Sequential (professor's baseline) = sum of all n tasks.
+  /* Draws N x n durations once. Sequential (baseline) = sum of all n tasks.
      Parallel = longest path through the dependency graph (unlimited crews), on the SAME draws. */
   function runSingle(tasks, N, seed, schedTurn) {
     const g = prepare(tasks), n = g.n, r = rng(seed);

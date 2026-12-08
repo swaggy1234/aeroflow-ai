@@ -77,16 +77,24 @@ svg .lbl{fill:var(--fg)}
 .callout{border-left:3px solid var(--acc);padding:6px 10px;background:var(--panel2);border-radius:0 4px 4px 0;margin:8px 0}
 .obs-tabs{display:flex;gap:6px;margin:6px 0}
 .obs-tabs button.on{border-color:var(--acc);background:#123a55}
+.pickrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:8px 0}
+.pickrow select,.pickrow input{background:#0b1830;color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:4px 6px;font:inherit}
+.pickrow select{min-width:320px}
+.pickrow input{width:70px}
+.steps{margin:6px 0 10px 18px;padding:0;line-height:1.6}
+.lc{border-collapse:collapse;font-size:12.5px;margin-top:8px}
+.lc th,.lc td{padding:3px 12px;border-bottom:1px solid #1a2c48;text-align:right}
+.lc th:first-child,.lc td:first-child{text-align:left}
 </style>
 <script>window.AEROFLOW_API = "https://aeroflow-ai.onrender.com";</script>
 </head>
 <body>
 <header>
   <div>
-    <h1>AeroFlow AI · Turnaround probability and scheduling</h1>
-    <div class="note">Boston Logan · SCHM 3310 · Monte Carlo model following Professor Huq's guidance</div>
+    <h1>AeroFlow AI · How the turnaround forecast works</h1>
+    <div class="note">Boston Logan · the maths behind each aircraft's forecast on the live page, step by step</div>
   </div>
-  <nav aria-label="Pages"><a href="./">Live Logan map</a><a class="on" href="montecarlo.html" aria-current="page">Monte Carlo and scheduling</a></nav>
+  <nav aria-label="Pages"><a href="./">Live operations</a><a class="on" href="montecarlo.html" aria-current="page">How the forecast works</a></nav>
   <div id="livestrip">Live tracker: checking…</div>
 </header>
 
@@ -108,7 +116,7 @@ svg .lbl{fill:var(--fg)}
   <div class="note" id="useRealNote"></div>
 
   <h3>Task durations (minutes)</h3>
-  <p class="note">Triangular: min, most likely, max, for a reference flight of 153 passengers and 122 bags.</p>
+  <p class="note" id="taskNote">Triangular: min, most likely, max. Set by the aircraft chosen at the top of the page; edit any box to try your own.</p>
   <table class="tasks"><thead><tr><th>Task</th><th>Min</th><th>Likely</th><th>Max</th></tr></thead><tbody id="taskRows"></tbody></table>
 
   <h3>Staffing</h3><div id="staff"></div>
@@ -117,9 +125,25 @@ svg .lbl{fill:var(--fg)}
 </aside>
 
 <div class="content">
+  <section class="card" aria-labelledby="h-pick">
+    <h2 id="h-pick">Which aircraft?</h2>
+    <p class="note">On the <a href="./">live operations page</a> every aircraft that lands at Logan gets a forecast such as “ready in about 38 min, 90% chance within 41 min”. This page opens that forecast up. Pick a real arrival or an aircraft type: its task times load below, and the sections show how the forecast is built from them.</p>
+    <div class="pickrow"><label for="acPick">Aircraft</label><select id="acPick"><option>Loading…</option></select>
+      <label for="acTarget">Turnaround target, min</label><input id="acTarget" type="number" min="30" max="180" value="60"></div>
+    <div id="acInfo" class="note"></div>
+    <div id="liveCmp"></div>
+  </section>
+
   <section class="card" aria-labelledby="h-intro">
-    <h2 id="h-intro">What this page does, and which technique is which</h2>
-    <p>One aircraft turnaround is nine ground tasks. Each task time is uncertain, so it is drawn from a triangular distribution (min, most likely, max) as a stand-in for a Beta distribution. The page draws them many thousands of times and builds up three models: the professor's sequential baseline, a parallel version, and a busy pier with limited crews and two ways of scheduling them.</p>
+    <h2 id="h-intro">How the forecast is built, and how this page relates to the live page</h2>
+    <p>One aircraft turnaround is nine ground tasks. Each task time is uncertain, so it is drawn from a triangular distribution (min, most likely, max). The page draws them thousands of times and builds up the model in steps:</p>
+    <ol class="steps">
+      <li><b>Tasks one after another</b>: the simple textbook model, checked against its formulas.</li>
+      <li><b>Tasks in parallel</b>: what really happens (fuelling while passengers get off). <b>This is the model behind each aircraft's forecast on the live page.</b></li>
+      <li><b>Crews shared between aircraft</b>: a small, fast version of the simulated terminal on the live page, comparing conventional and AI-assisted scheduling.</li>
+      <li><b>The machine-learning part</b>: predicting task times from passengers and bags.</li>
+      <li><b>Real Logan ground times</b>, as a reality check.</li>
+    </ol>
     <div class="techs">
       <div class="tech"><span class="tag t-prob">PROBABILITY</span><b>Monte Carlo simulation</b><span class="note">Random draws from the triangular distributions, repeated ≥10,000 times, to estimate means, variances, intervals and delay probabilities. Not machine learning.</span></div>
       <div class="tech"><span class="tag t-opt">OPTIMIZATION</span><b>Hungarian algorithm + constraints</b><span class="note">Assigns free crews and vehicles to waiting tasks at each decision moment, respecting task order, crew numbers and no pushback before schedule. Not machine learning.</span></div>
@@ -129,7 +153,7 @@ svg .lbl{fill:var(--fg)}
   </section>
 
   <section class="card" aria-labelledby="h-s1">
-    <h2 id="h-s1">1 · Professor's baseline: tasks one after another <span class="tag t-prob">PROBABILITY</span> <span class="tag t-sim">SIMULATED</span></h2>
+    <h2 id="h-s1">1 · Baseline: tasks one after another <span class="tag t-prob">PROBABILITY</span> <span class="tag t-sim">SIMULATED</span></h2>
     <p>T = X<sub>1</sub> + X<sub>2</sub> + … + X<sub>9</sub>, each X<sub>i</sub> ~ Triangular(a<sub>i</sub>, c<sub>i</sub>, b<sub>i</sub>), independent. Formula: E[T] = Σ (a+b+c)/3 and Var[T] = Σ (a²+b²+c²−ab−ac−bc)/18. By the central limit theorem, T is approximately normal.</p>
     <div class="tiles" id="s1tiles"></div>
     <div class="row2">
@@ -142,7 +166,7 @@ svg .lbl{fill:var(--fg)}
   </section>
 
   <section class="card" aria-labelledby="h-s2">
-    <h2 id="h-s2">2 · Extension: parallel tasks with dependencies <span class="tag t-prob">PROBABILITY</span> <span class="tag t-sim">SIMULATED</span></h2>
+    <h2 id="h-s2">2 · Parallel tasks with dependencies (the live page's forecast) <span class="tag t-prob">PROBABILITY</span> <span class="tag t-sim">SIMULATED</span></h2>
     <p>On a real ramp, fuelling, baggage and cleaning overlap. Each task starts when the tasks it depends on are finished, so the turnaround is the <b>longest chain</b> through the graph (the critical path). Same random draws as section 1, and crews are unlimited here.</p>
     <div class="tiles" id="s2tiles"></div>
     <div class="row2">
@@ -155,7 +179,7 @@ svg .lbl{fill:var(--fg)}
   </section>
 
   <section class="card" aria-labelledby="h-s3">
-    <h2 id="h-s3">3 · A busy pier: limited crews, conventional vs optimized scheduling <span class="tag t-opt">OPTIMIZATION</span> <span class="tag t-ml">ML</span> <span class="tag t-sim">SIMULATED</span></h2>
+    <h2 id="h-s3">3 · Crews shared between aircraft: conventional vs optimized scheduling (a small version of the live simulated terminal) <span class="tag t-opt">OPTIMIZATION</span> <span class="tag t-ml">ML</span> <span class="tag t-sim">SIMULATED</span></h2>
     <p id="s3intro"></p>
     <div class="tiles" id="s3tiles"></div>
     <div class="row2">
@@ -176,6 +200,9 @@ svg .lbl{fill:var(--fg)}
     <div class="tiles" id="s4tiles"></div>
     <div class="scroll" id="s4table"></div>
     <div class="callout note" id="s4read"></div>
+    <h3>Trained on real Logan flights instead <span class="tag t-obs">OBSERVED</span> <span class="tag t-ml">MACHINE LEARNING</span></h3>
+    <p class="note">No public source records how long each individual task took (deplaning, fuelling and so on), so the regression above can only learn from simulated aircraft. What <i>is</i> public is when every flight reached and left the gate. These models are trained on real U.S. DOT (BTS) on-time records for Logan: they predict the whole gate time and the departure delay of a real aircraft, from what is known when it reaches the gate.</p>
+    <div id="s4real" class="note">Loading the real-flight results…</div>
   </section>
 
   <section class="card" aria-labelledby="h-s5">
@@ -254,7 +281,7 @@ function validTasks() {
   });
   return ok;
 }
-$('reset').onclick = () => { TASKS = MC.clone(MC.DEFAULT_TASKS); CFG = MC.clone(MC.DEFAULT_CONFIG); CFG.costPerMin = 100; buildControls(); schedule(0); };
+$('reset').onclick = () => { CFG = MC.clone(MC.DEFAULT_CONFIG); CFG.costPerMin = 100; if (typeof pickChanged === 'function' && PARAMS) pickChanged(true); else { TASKS = MC.clone(MC.DEFAULT_TASKS); buildControls(); schedule(0); } };
 $('run').onclick = () => schedule(0);
 
 // ------------------------------------------------------------------ tooltip
@@ -353,7 +380,7 @@ function renderSingle(S) {
   }).join('');
   $('s1tasktable').innerHTML = `<table><thead><tr><th>Task</th><th class="num">Min</th><th class="num">Likely</th><th class="num">Max</th><th class="num">Mean (formula)</th><th class="num">Mean (MC)</th><th class="num">Var (formula)</th><th class="num">Var (MC)</th></tr></thead><tbody>` +
     TASKS.map((t, i) => { const ts = S.taskStats[i]; return `<tr><td>${esc(t.label)}</td><td class="num">${t.min}</td><td class="num">${t.mode}</td><td class="num">${t.max}</td><td class="num">${f2(ts.mean)}</td><td class="num">${f2(ts.mc.mean)}</td><td class="num">${f2(ts.variance)}</td><td class="num">${f2(ts.mc.variance)}</td></tr>`; }).join('') + '</tbody></table>';
-  $('s1read').innerHTML = `<b>Reading it:</b> the simulated mean (${f1(q.mean)} min) and variance (${f1(q.variance)}) match the formula (${f1(a.mean)}, ${f1(a.variance)}), and the histogram follows the normal curve (skewness ${f2(q.skew)}; 0 is perfectly symmetric). The professor's central-limit argument holds. This model adds up <i>all</i> the work, as if one team did each task in turn. That is the right measure of total work content (${f1(a.mean)} task-minutes per turn), but not of elapsed time when tasks overlap. Section 2 covers that case.`;
+  $('s1read').innerHTML = `<b>Reading it:</b> the simulated mean (${f1(q.mean)} min) and variance (${f1(q.variance)}) match the formula (${f1(a.mean)}, ${f1(a.variance)}), and the histogram follows the normal curve (skewness ${f2(q.skew)}; 0 is perfectly symmetric). The central-limit argument holds. This model adds up <i>all</i> the work, as if one team did each task in turn. That is the right measure of total work content (${f1(a.mean)} task-minutes per turn), but not of elapsed time when tasks overlap. Section 2 covers that case.`;
 
   // section 2
   const top = S.paths[0];
@@ -375,7 +402,7 @@ function renderSingle(S) {
   $('s2crit').innerHTML = critBars(S.criticality);
   $('s2crittable').innerHTML = `<table><thead><tr><th>Critical path</th><th class="num">Share of runs</th><th class="num">Formula mean</th><th class="num">Formula P(&gt; ${sched})</th></tr></thead><tbody>` +
     S.paths.slice(0, 6).map(r => `<tr><td>${esc(r.tasks.join(' → '))}</td><td class="num">${pct(r.share)}</td><td class="num">${f1(r.mean)}</td><td class="num">${pct(r.pOverNormal)}</td></tr>`).join('') + '</tbody></table>';
-  $('s2read').innerHTML = top ? `<b>Reading it:</b> running tasks in parallel cuts the expected turnaround from ${f1(q.mean)} to ${f1(p.mean)} min. The chain <b>${esc(top.tasks.join(' → '))}</b> is the critical path in ${pct(top.share, 0)} of runs. Applying the professor's formula to just that chain gives ${f1(top.mean)} min and P(late) ≈ ${pct(top.pOverNormal)}, against ${f1(p.mean)} min and ${pct(p.pOver)} simulated. The formula is a little optimistic because a parallel branch sometimes runs longer and takes over (the total is a <i>maximum</i> of sums, skewness ${f2(p.skew)}). His method still works along the critical path, and the simulation corrects for the overlap.` : '';
+  $('s2read').innerHTML = top ? `<b>Reading it:</b> running tasks in parallel cuts the expected turnaround from ${f1(q.mean)} to ${f1(p.mean)} min. The chain <b>${esc(top.tasks.join(' → '))}</b> is the critical path in ${pct(top.share, 0)} of runs. Applying the same formula to just that chain gives ${f1(top.mean)} min and P(late) ≈ ${pct(top.pOverNormal)}, against ${f1(p.mean)} min and ${pct(p.pOver)} simulated. The formula is a little optimistic because a parallel branch sometimes runs longer and takes over (the total is a <i>maximum</i> of sums, skewness ${f2(p.skew)}). His method still works along the critical path, and the simulation corrects for the overlap.` : '';
 }
 function miniHist(values, t) {
   const W = 160, H = 62, L = 4, R = 4, T = 4, B = 14, bins = 22, lo = t.min, hi = t.max > t.min ? t.max : t.min + 1;
@@ -571,7 +598,7 @@ async function runAll() {
     $('status').textContent = `Simulating ${N.toLocaleString('en-US')} single-aircraft turnarounds…`; await frame();
     const S = MC.runSingle(TASKS, N, CFG.seed, CFG.schedTurn);
     if (my !== token) return;
-    renderSingle(S); bar.style.width = '15%'; await frame();
+    renderSingle(S); liveCompare(S); bar.style.width = '15%'; await frame();
     const ctx = MC.bankContext(TASKS, CFG);
     const step = 500;
     while (ctx.done < N) {
@@ -590,9 +617,93 @@ async function runAll() {
   } finally { if (my === token) $('run').disabled = false; }
 }
 
+// ------------------------------------------------------------------ aircraft chooser (shared with the live page)
+let PARAMS = null, LIVE_ARR = [], PICK = null;      // PICK = {kind:'live'|'cat'|'orig', cat, icao, callsign}
+async function getJSON(urls) {
+  for (const u of urls) { try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) return await r.json(); } catch (e) {} }
+  return null;
+}
+function applyCategory(cat) {
+  if (cat === '__orig' || !PARAMS || !PARAMS.categories[cat]) { TASKS = MC.clone(MC.DEFAULT_TASKS); return null; }
+  const C = PARAMS.categories[cat];
+  TASKS = MC.clone(MC.DEFAULT_TASKS).map(t => { const p = C.tasks[t.id]; return p ? { ...t, min: p.min, mode: p.mode, max: p.max, src: p } : t; });
+  return C;
+}
+function sourceSummary(C) {
+  const ev = {}; for (const k in C.tasks) { const e = C.tasks[k].evidence || 'assumed'; ev[e] = (ev[e] || 0) + 1; }
+  const names = [...new Set(Object.values(C.tasks).map(t => t.source).filter(x => x && !/assum|placeholder/i.test(x)))];
+  return `${Object.entries(ev).map(([e, n]) => `${n} ${e.replace(/_/g, ' ')}`).join(', ')}` + (names.length ? ` · sources: ${names.slice(0, 3).map(esc).join('; ')}` : '');
+}
+function pickChanged(fromUrl) {
+  const v = $('acPick').value; let C = null;
+  if (v.startsWith('live:')) {
+    const a = LIVE_ARR.find(x => x.icao24 === v.slice(5)) || {};
+    PICK = { kind: 'live', icao: a.icao24, callsign: a.callsign, cat: a.category_key || a.cat_key };
+    C = applyCategory(PICK.cat);
+    $('acInfo').innerHTML = `<b>${esc(a.callsign || a.icao24)}</b> ${a.typecode ? '(' + esc(a.typecode) + ')' : ''}: a real aircraft at Logan, ${esc((a.state || '').replace(/_/g, ' '))}. Task times: <b>${esc(C ? C.label : 'generic')}</b> (${C ? sourceSummary(C) : ''}).`;
+  } else if (v === '__orig') {
+    PICK = { kind: 'orig' }; applyCategory('__orig');
+    $('acInfo').textContent = 'The original example task times (assumptions, not from a manufacturer document). Edit them in the left panel.';
+  } else {
+    PICK = { kind: 'cat', cat: v }; C = applyCategory(v);
+    $('acInfo').innerHTML = C ? `Task times for <b>${esc(C.label)}</b>: ${sourceSummary(C)}. Hover a task in the left panel for its source.` : '';
+  }
+  CFG.schedTurn = Math.max(30, Math.min(120, +$('acTarget').value || 60));
+  buildControls();
+  document.querySelectorAll('#taskRows tr').forEach((tr, i) => { const t = TASKS[i]; if (t && t.src) tr.firstElementChild.title = `${t.label} · ${t.src.source || ''}${t.src.page ? ' · ' + t.src.page : ''} · evidence: ${t.src.evidence || ''}`; });
+  $('liveCmp').innerHTML = '';
+  if (!fromUrl) history.replaceState(null, '', '?' + new URLSearchParams(PICK.kind === 'live' ? { icao: PICK.icao, target: CFG.schedTurn } : { category: PICK.kind === 'cat' ? PICK.cat : 'original', target: CFG.schedTurn }));
+  schedule(0);
+}
+async function liveCompare(S) {
+  if (!PICK || PICK.kind !== 'live') { $('liveCmp').innerHTML = ''; return; }
+  const d = await getJSON([API + '/api/analysis?icao24=' + encodeURIComponent(PICK.icao) + '&target=' + CFG.schedTurn]);
+  if (!d || !d.parallel) { $('liveCmp').innerHTML = '<p class="note">The live forecast for this aircraft is not available right now (the backend may be waking up).</p>'; return; }
+  const sorted = Float64Array.from(S.par).sort(), q = f => sorted[Math.min(sorted.length - 1, Math.floor(f * sorted.length))];
+  const L = d.parallel, P = S.parStats;
+  const row = (lab, a, b, u) => `<tr><td>${lab}</td><td>${a}${u}</td><td>${b}${u}</td></tr>`;
+  $('liveCmp').innerHTML = `<table class="lc"><thead><tr><th>${esc(PICK.callsign || PICK.icao)}: turnaround, gate arrival to pushback</th><th>Live page forecast</th><th>This page, section 2</th></tr></thead><tbody>`
+    + row('Expected (mean)', f1(L.mean), f1(P.mean), ' min') + row('Median (P50)', f1(L.p50), f1(P.p50), ' min') + row('90% of runs finish within (P90)', f1(L.p90), f1(q(0.9)), ' min')
+    + row(`Chance of going over ${CFG.schedTurn} min`, pct(L.p_exceed_target), pct(P.pOver), '') + '</tbody></table>'
+    + `<p class="note">Same task times and the same parallel model. They differ slightly because the live forecast also draws how full the aircraft is (more passengers, longer boarding) and uses its own random numbers. Both are SIMULATED: no airline publishes real task times.</p>`;
+}
+
+async function loadEmpirical() {
+  const d = await getJSON([API + '/empirical.json', 'empirical.json']);
+  if (!d || !d.model_metrics_test) { $('s4real').textContent = 'The real-flight results are not available here.'; return; }
+  const M = d.model_metrics_test, N = { baseline_carrier_median: 'Airline average (baseline)', baseline_schedule_buffer_propagation: 'Simple rule: late in → late out (baseline)',
+    linear: 'Linear regression', random_forest: 'Random forest', hist_gradient_boosting: 'Gradient boosting' };
+  const g = M.gate_ground_min.test, dd = M.out_dep_delay_min.test, c = (M.dep_d15 || {}).test || {};
+  const rows = Object.keys(N).filter(k => g[k]).map(k => `<tr><td>${N[k]}</td><td>${f1(g[k].MAE)}</td><td>${f1(g[k].median_AE)}</td><td>${dd[k] ? f1(dd[k].MAE) : '—'}</td><td>${c[k] && c[k].roc_auc != null ? f2(c[k].roc_auc) : '—'}</td></tr>`).join('');
+  const sp = d.split, n = d.n_model_rows;
+  $('s4real').innerHTML = `<div class="scroll"><table class="lc"><thead><tr><th>Model (tested on ${esc(sp.test.join(', '))}, never seen in training)</th><th>Gate time: average error, min</th><th>Gate time: typical error (median), min</th><th>Departure delay: average error, min</th><th>Spotting 15+ min late departures (AUC, 0.5 = guessing)</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">${n.train.toLocaleString('en-US')} real Logan turnarounds for training (${esc(sp.train.join(', '))}), ${n.validation.toLocaleString('en-US')} for tuning, ${n.test.toLocaleString('en-US')} for the test. The best model (gradient boosting) is about ${Math.round(100 * M.gate_ground_min.relative_improvement_vs_best_baseline)}% more accurate than the simple rule on gate time: a modest gain, and most of its skill comes from how late the inbound flight already is. Limits: BTS publishes with a delay of about two months, so the newest data is ${esc(d.months_used[d.months_used.length - 1])}; it covers the large U.S. airlines only; turns longer than 6 hours are excluded.</p>`;
+}
+
+async function initPicker() {
+  const q = new URLSearchParams(location.search);
+  if (q.get('target')) $('acTarget').value = Math.max(30, Math.min(180, +q.get('target') || 60));
+  PARAMS = await getJSON([API + '/task_params.json', 'task_params.json']);
+  const arr = await getJSON([API + '/api/arrivals']);
+  LIVE_ARR = ((arr && arr.arrivals) || []).filter(a => a.state !== 'departed').slice(0, 25);
+  const catOf = label => PARAMS ? Object.keys(PARAMS.categories).find(k => PARAMS.categories[k].label === label) : null;
+  LIVE_ARR.forEach(a => a.category_key = catOf(a.category) || 'generic_narrow');
+  const opts = [];
+  if (LIVE_ARR.length) opts.push('<optgroup label="Real aircraft at Logan now (live)">' + LIVE_ARR.map(a => `<option value="live:${esc(a.icao24)}">${esc(a.callsign || a.icao24)} · ${esc(a.typecode || 'type unknown')} · ${esc(a.category)} · ${esc(a.state.replace('_', ' '))}</option>`).join('') + '</optgroup>');
+  if (PARAMS) opts.push('<optgroup label="Aircraft types (manufacturer planning documents)">' + Object.entries(PARAMS.categories).map(([k, c]) => `<option value="${esc(k)}">${esc(c.label)}</option>`).join('') + '</optgroup>');
+  opts.push('<optgroup label="Other"><option value="__orig">Original example times (assumptions)</option></optgroup>');
+  $('acPick').innerHTML = opts.join('');
+  const want = q.get('icao') ? 'live:' + q.get('icao').toLowerCase() : (q.get('category') === 'original' ? '__orig' : q.get('category'));
+  const has = v => [...$('acPick').options].some(o => o.value === v);
+  $('acPick').value = want && has(want) ? want : (PARAMS ? (has('a320') ? 'a320' : $('acPick').options[0].value) : '__orig');
+  $('acPick').onchange = () => pickChanged(false);
+  $('acTarget').onchange = () => pickChanged(false);
+  pickChanged(true);
+}
+
 buildControls();
 loadObserved(); liveStrip(); setInterval(liveStrip, 30000);
-runAll();
+initPicker(); loadEmpirical();
 </script>
 </body>
 </html>

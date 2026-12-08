@@ -100,18 +100,18 @@ to download stays a gap in the report and is never filled in.
 Times are OpenSky's last ADS-B contact of the arrival and first contact of the departure, so
 they are INFERRED and can be a few minutes from the real wheels-on and wheels-off times.
 
-## 8. Monte Carlo and scheduling page (Professor Huq's model)
+## 8. "How the forecast works" page (Monte Carlo)
 
 With the server running, open <http://127.0.0.1:8765/montecarlo> (or click "Monte Carlo and
 scheduling" on the live map). Everything runs in the browser. Change any control and it re-runs:
 
-1. **Professor's baseline:** nine tasks, each Triangular(min, most likely, max), added one after
+1. **Baseline:** nine tasks, each Triangular(min, most likely, max), added one after
    another. At least 10,000 Monte Carlo runs give the mean, variance, standard deviation, 95% CI and
    P(late). These are compared with the formulas E = Σ(a+b+c)/3, Var = Σ(a²+b²+c²−ab−ac−bc)/18
    and the normal curve.
 2. **Parallel tasks with dependencies:** the same draws, with the turnaround taken as the longest
    chain (the critical path). The section also shows how often each task is critical, and applies
-   the professor's formula along the main chain.
+   the analytic formula along the main chain.
 3. **A busy pier:** a bank of aircraft shares limited crews and vehicles. It compares conventional
    (first come, first served) scheduling, optimized (Hungarian algorithm) scheduling, and optimized
    scheduling with ML estimates, all on identical random draws, with paired 95% CIs.

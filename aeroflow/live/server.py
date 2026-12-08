@@ -30,6 +30,7 @@ from .tracker import Tracker
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 REPORTS = "reports"                     # where history.py writes its results (relative to the project)
 SNAPSHOT = os.path.join("docs", "observed.json")   # saved copy shipped with the website / hosted app
+EMPIRICAL = os.path.join("docs", "empirical.json")  # BTS summary, see aeroflow/empirical
 
 
 def observed_or_snapshot() -> dict:
@@ -199,6 +200,12 @@ def make_handler(state: LiveState):
                         body = state.arrivals.analysis_for(q.get("icao24", [""])[0], state.tracker.aircraft(now),
                                                            now, target) or {"error": "no arrival analysis for this aircraft"}
                 self._send(200, json.dumps(body, default=float).encode(), "application/json")
+            elif path == "/empirical.json":                  # BTS summary (real historical flights), built by aeroflow.empirical
+                try:
+                    with open(EMPIRICAL, "rb") as f:
+                        self._send(200, f.read(), "application/json")
+                except OSError:
+                    self._send(404, b"no BTS summary", "text/plain")
             elif path == "/task_params.json":
                 self._send(200, json.dumps(load_params(), default=float).encode(), "application/json")
             elif path == "/healthz":

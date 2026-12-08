@@ -2,7 +2,7 @@
 
 Every inferred landing at Logan becomes one arrival event (deduplicated by aircraft and time).
 For each event the turnaround is simulated 10,000 times from the triangular task parameters
-in aeroflow/config/task_params.json for the aircraft's category, on the professor's
+in aeroflow/config/task_params.json for the aircraft's category, on the
 sequential model and on the parallel (critical-path) model. Results are cached per event and
 parameter version, so a page refresh never re-runs them.
 
