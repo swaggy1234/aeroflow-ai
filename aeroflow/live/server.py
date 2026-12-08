@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+from urllib.parse import parse_qs
 import json
 import os
 import threading
@@ -21,6 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .config import LiveConfig
 from .feeds import DemoFeed, LiveFeed, ReplayFeed
 from .livesim import LiveSim
+from .arrivals import ArrivalRegister, load_params
 from .observed import observed_digest
 from .opensky import parse_states
 from .tracker import Tracker
@@ -42,6 +44,7 @@ def observed_or_snapshot() -> dict:
 class LiveState:
     def __init__(self, cfg, feed, sim: LiveSim):
         self.cfg, self.feed, self.sim = cfg, feed, sim
+        self.arrivals = ArrivalRegister(cfg)
         self.tracker = Tracker(cfg)
         self.lock = threading.Lock()
         self.status = {"mode": feed.mode, "source": getattr(feed, "source", None), "source": getattr(feed, "source", None), "last_ok_utc": None, "last_attempt_utc": None, "error": None,
@@ -77,11 +80,21 @@ class LiveState:
         self.status["polls"] += 1
         self.status["feed_time_utc"] = payload.get("time")
         for ev in self.tracker.update(parse_states(payload), t_frame):
+            tr = self.tracker.tracks.get(ev["icao24"])
+            if ev["kind"] == "landing":
+                self.arrivals.on_landing(ev["icao24"], ev["callsign"], ev["t_utc"],
+                                         (tr.last or {}).get("typecode") if tr else None)
+            else:
+                self.arrivals.on_departure(ev["icao24"], ev["t_utc"])
             if ev["kind"] == "landing":
                 try:
                     self.sim.add_landing(ev)
                 except Exception:
                     traceback.print_exc()
+        try:
+            self.arrivals.observe(self.tracker.aircraft(t_frame), t_frame)
+        except Exception:
+            traceback.print_exc()
 
     def loop(self) -> None:
         while True:
@@ -129,6 +142,24 @@ def make_handler(state: LiveState):
                 self._send(200, json.dumps(state.snapshot(), default=float).encode(), "application/json")
             elif path == "/api/observed":
                 self._send(200, json.dumps(observed_or_snapshot(), default=float).encode(), "application/json")
+            elif path in ("/api/arrivals", "/api/analysis"):
+                q = parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+                target = q.get("target", [None])[0]
+                try:
+                    target = None if target is None else min(240.0, max(10.0, float(target)))
+                except ValueError:
+                    target = None
+                with state.lock:
+                    now = state.feed.now()
+                    if path == "/api/arrivals":
+                        body = {"now_utc": now, "target_min": target or state.arrivals.target,
+                                "arrivals": state.arrivals.summaries(target)}
+                    else:
+                        body = state.arrivals.analysis_for(q.get("icao24", [""])[0], state.tracker.aircraft(now),
+                                                           now, target) or {"error": "no arrival analysis for this aircraft"}
+                self._send(200, json.dumps(body, default=float).encode(), "application/json")
+            elif path == "/task_params.json":
+                self._send(200, json.dumps(load_params(), default=float).encode(), "application/json")
             elif path == "/healthz":
                 self._send(200, b"ok", "text/plain")
             elif path in ("/", "/index.html"):

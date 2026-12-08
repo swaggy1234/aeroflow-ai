@@ -56,6 +56,18 @@ tbody tr{cursor:pointer}
 .tbtn.on{border-color:var(--acc);background:#123a55}
 .counters{display:flex;flex-wrap:wrap;gap:6px 22px;color:var(--mut);font-size:12px;margin-top:6px}
 .counters b{display:block;color:var(--fg);font:600 15px ui-monospace,Menlo,monospace}
+.ta-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
+#tArr td,#tArr th{padding:3px 5px}
+@media (max-width:1000px){.ta-grid{grid-template-columns:1fr}}
+.ta-panel{border:1px solid var(--line);border-radius:5px;padding:10px 12px;background:var(--panel2);min-height:200px}
+.ta-panel h3{margin:0 0 4px;font-size:14px}
+.ta-panel h4{margin:10px 0 4px;font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.ta-kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px}
+.ta-kv dt{color:var(--mut)} .ta-kv dd{margin:0}
+.ta-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.ta-tile{border:1px solid var(--line);border-radius:4px;padding:4px 6px}
+.ta-tile b{display:block;font:600 15px ui-monospace,Menlo,monospace}
+.ta-tile span{color:var(--mut);font-size:11px}
 .pagetabs{display:flex;gap:6px;margin:6px 0 4px}
 .pagetabs a{color:var(--fg);text-decoration:none;border:1px solid var(--line);border-radius:4px;padding:4px 10px;background:var(--panel2);font-size:12.5px}
 .pagetabs a.on{border-color:var(--acc);background:#123a55;font-weight:600}
@@ -111,6 +123,18 @@ tbody tr{cursor:pointer}
     </div>
   </div>
 </main>
+
+<section class="pier" aria-labelledby="h-ta">
+  <div class="card">
+    <h2 id="h-ta">Turnaround analysis for live arrivals <span class="tag t-inf">INFERRED</span> <span class="tag t-sim">SIMULATED</span></h2>
+    <p class="note">Every landing detected at Logan gets its own 10,000-run Monte Carlo turnaround, using the triangular task times for its aircraft category. Click a row or an aircraft on the map. The target is an <span class="tag t-asm">ASSUMPTION</span>: no airline schedule is connected.
+      <label style="margin-left:8px">Turnaround target <input id="taTarget" type="number" min="20" max="180" step="5" value="60" style="width:56px;background:#0b1830;color:var(--fg);border:1px solid var(--line);border-radius:3px"> min</label></p>
+    <div class="ta-grid">
+      <div class="scroll" style="max-height:420px"><table><thead><tr><th>Callsign</th><th>Type</th><th>Landed</th><th>State</th><th class="num">P50</th><th class="num">P90</th><th class="num">P(late)</th><th>Ready ~</th></tr></thead><tbody id="tArr"></tbody></table></div>
+      <div id="taPanel" class="ta-panel"><p class="note">Select an aircraft that has landed at Logan, or one on approach, to see its analysis.</p></div>
+    </div>
+  </div>
+</section>
 
 <section class="pier">
   <div class="card">
@@ -197,6 +221,8 @@ function drawTables(){
 }
 
 function drawDetail(){
+  if(selected) loadAnalysis(false); else { TA = null; taFor = null; }
+  drawArrivals();
   const box = document.getElementById('detail');
   const a = selected && S.aircraft.find(x => x.icao24===selected);
   if(!a){ box.style.display = 'none'; return; }
@@ -299,7 +325,89 @@ setInterval(() => { document.getElementById('clock').textContent = fmt.format(ne
 document.getElementById('closeDetail').addEventListener('click', () => { selected = null; render(); });
 document.querySelectorAll('.tbtn').forEach(b => b.addEventListener('click', () => { pierPol = b.dataset.p; document.querySelectorAll('.tbtn').forEach(x => x.classList.toggle('on', x===b)); render(); }));
 window.addEventListener('resize', () => drawPier());
+// ---------------------------------------------------------------- live turnaround analysis
+let ARR = [], TA = null, taFor = null, taBusy = false;
+const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const taTarget = () => Math.max(20, Math.min(180, +document.getElementById('taTarget').value || 60));
+const pctS = v => v==null ? '—' : (100*v).toFixed(1)+'%';
+const hm = e => e ? fmtHM.format(new Date(e*1000)) : '—';
+const STATE = {on_ground:'on ground', departed:'departed', lost:'left the feed', approaching:'approaching'};
+async function loadArrivals(){
+  try {
+    const r = await fetch(API + '/api/arrivals?target=' + taTarget(), {cache:'no-store'}); const d = await r.json();
+    ARR = d.arrivals || []; drawArrivals();
+  } catch(e) { /* keep the last table */ }
+}
+function drawArrivals(){
+  const tb = document.getElementById('tArr'); if(!tb) return;
+  if(!ARR.length){ tb.innerHTML = '<tr><td colspan="8" class="empty">No landings analysed yet. Each one detected at Logan appears here automatically.</td></tr>'; return; }
+  tb.innerHTML = ARR.map(a => `<tr data-icao="${escH(a.icao24)}" class="${a.icao24===selected?'sel':''}">
+    <td class="mono">${escH(a.callsign)}</td><td>${escH(a.typecode||'?')}</td>
+    <td class="mono" title="${a.landing_kind==='on_ground_at_start'?'already on the ground when tracking began: first sighting':'inferred touchdown'}">${hm(a.landing_utc)}${a.landing_kind==='on_ground_at_start'?'*':''}</td>
+    <td>${escH(STATE[a.state]||a.state)}${a.observed_ground_min!=null?` (${a.observed_ground_min} min)`:''}</td>
+    <td class="num">${a.p50}</td><td class="num">${a.p90}</td><td class="num">${pctS(a.p_exceed)}</td><td class="mono">${hm(a.ready_p50_utc)}</td></tr>`).join('') +
+    '<tr><td colspan="8" class="note">* already on the ground when tracking began; time is the first sighting. P50/P90 = simulated turnaround minutes (in-block to pushback, parallel tasks). Ready ~ = median simulated ready time including the assumed taxi-in.</td></tr>';
+  tb.querySelectorAll('tr[data-icao]').forEach(tr => tr.onclick = () => { selected = tr.dataset.icao; const a = S && S.aircraft.find(x => x.icao24===selected); if(a && map) map.panTo([a.lat,a.lon]); render(); });
+}
+async function loadAnalysis(force){
+  if(!selected){ return; }
+  const want = selected + '|' + taTarget();
+  if(!force && taFor === want) return;
+  if(taBusy) return; taBusy = true;
+  try {
+    const r = await fetch(API + '/api/analysis?icao24=' + encodeURIComponent(selected) + '&target=' + taTarget(), {cache:'no-store'});
+    TA = await r.json(); taFor = want; drawAnalysis();
+  } catch(e) { document.getElementById('taPanel').innerHTML = '<p class="note">Could not reach the analysis service.</p>'; }
+  finally { taBusy = false; }
+}
+function histSvg(h, target, color, label){
+  const W = 420, H = 120, L = 6, R = 6, T = 8, B = 18, n = h.counts.length, max = Math.max(...h.counts) || 1;
+  const x = v => L + (v - h.lo) / (h.w * n) * (W - L - R), bw = (W - L - R) / n;
+  let s = h.counts.map((c,i) => { const hh = c / max * (H - T - B); return c ? `<rect x="${(L + i*bw + 1).toFixed(1)}" y="${(H - B - hh).toFixed(1)}" width="${Math.max(1,bw-2).toFixed(1)}" height="${hh.toFixed(1)}" rx="1.5" fill="${color}"><title>${(h.lo+i*h.w).toFixed(1)}–${(h.lo+(i+1)*h.w).toFixed(1)} min: ${(100*c/h.n).toFixed(1)}% of runs</title></rect>` : ''; }).join('');
+  const hi = h.lo + h.w * n;
+  if(target >= h.lo && target <= hi) s += `<line x1="${x(target)}" x2="${x(target)}" y1="${T}" y2="${H-B}" stroke="#dbe6f5" stroke-dasharray="3 3"/><text x="${x(target)+4}" y="${T+9}" fill="#dbe6f5" font-size="10">target ${target}</text>`;
+  s += `<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="#2a4166"/><text x="${L}" y="${H-4}" fill="#8ca2c2" font-size="10">${h.lo.toFixed(0)} min</text><text x="${W-R}" y="${H-4}" fill="#8ca2c2" font-size="10" text-anchor="end">${hi.toFixed(0)} min</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:150px" role="img" aria-label="${escH(label)}">${s}</svg>`;
+}
+function drawAnalysis(){
+  const box = document.getElementById('taPanel'); if(!box) return;
+  if(!TA || TA.error){ box.innerHTML = `<p class="note">${selected ? 'No turnaround analysis for this aircraft: it has not landed at Logan during this session and is not on approach.' : 'Select an aircraft.'}</p>`; return; }
+  const e = TA.event, P = TA.parallel, Q = TA.sequential, c = TA.category, live = S && S.aircraft.find(x => x.icao24===e.icao24);
+  const kind = {observed_landing:'inferred touchdown', on_ground_at_start:'on the ground when tracking began (first sighting)', predicted_landing:'PREDICTED from the approach ETA'}[e.landing_kind];
+  const fresh = live ? `${live.age_s} s ago${live.stale?' (stale)':''}` : (e.last_seen_utc ? `last seen ${hm(e.last_seen_utc)}` : '—');
+  const tp = TA.task_params, crit = TA.criticality;
+  const lab = `montecarlo.html?category=${encodeURIComponent(c.key)}&target=${TA.target_min}`;
+  box.innerHTML = `<h3>${escH(e.callsign)} ${e.airline?'· '+escH(e.airline):''} <span class="tag t-live">LIVE</span></h3>
+  <h4>Observed</h4><dl class="ta-kv">
+    <dt>ICAO24</dt><dd class="mono">${escH(e.icao24)}</dd>
+    <dt>Aircraft type</dt><dd>${e.typecode?escH(e.typecode)+' <span class="tag t-live">FEED</span>':'not in the feed <span class="tag t-asm">UNKNOWN</span>'}</dd>
+    <dt>Position</dt><dd>${live ? `${live.alt_ft!=null?live.alt_ft.toLocaleString()+' ft':'on ground'}, ${live.dist_km} km from BOS, heading ${live.heading!=null?Math.round(live.heading)+'°':'—'}` : 'not in the current feed'}</dd>
+    <dt>Freshness</dt><dd>${fresh}</dd>
+    <dt>Landing</dt><dd>${hm(e.landing_utc)} · ${escH(kind)} <span class="tag ${e.landing_kind==='predicted_landing'?'t-sim':'t-inf'}">${e.landing_kind==='predicted_landing'?'PREDICTED':'INFERRED'}</span>${e.duplicates?` · ${e.duplicates} repeat signal(s) ignored`:''}</dd>
+    <dt>State</dt><dd>${escH(STATE[e.state]||e.state)}${e.observed_ground_min!=null?` · observed landing-to-takeoff ${e.observed_ground_min} min <span class="tag t-inf">INFERRED</span>`:''}</dd>
+    <dt>Schedule</dt><dd>no airline schedule connected; target ${TA.target_min} min is an assumption <span class="tag t-asm">ASSUMED</span></dd>
+  </dl>
+  <h4>Predicted turnaround (in-block to pushback) · ${TA.runs.toLocaleString()} Monte Carlo runs <span class="tag t-sim">SIMULATED</span></h4>
+  <div class="ta-tiles">
+    <div class="ta-tile"><span>Expected</span><b>${P.mean} min</b><span>95% CI of mean ${P.mean_ci95[0]}–${P.mean_ci95[1]}</span></div>
+    <div class="ta-tile"><span>P50 / P90 / P95</span><b>${P.p50} / ${P.p90} / ${P.p95}</b><span>90% prediction interval ${P.prediction_interval_90[0]}–${P.prediction_interval_90[1]}</span></div>
+    <div class="ta-tile"><span>P(over ${TA.target_min} min)</span><b>${pctS(P.p_exceed_target)}</b><span>95% CI ${pctS(P.p_exceed_ci95[0])}–${pctS(P.p_exceed_ci95[1])}</span></div>
+    <div class="ta-tile"><span>Ready (incl. taxi-in)</span><b>${hm(TA.ready_utc.p50)}</b><span>P90 ${hm(TA.ready_utc.p90)} · P95 ${hm(TA.ready_utc.p95)}</span></div>
+  </div>
+  ${histSvg(TA.hist.parallel, TA.target_min, '#338ced', 'Simulated parallel turnaround distribution for ' + e.callsign)}
+  <p class="note">Parallel model (unlimited crews). The professor's sequential model on the same draws: mean ${Q.mean} min, P(over target) ${pctS(Q.p_exceed_target)}. That model adds up all the work, so it overstates elapsed time when tasks overlap.</p>
+  <h4>Critical path and task parameters</h4>
+  <p class="note">Most frequent critical path: <b>${escH(TA.paths[0].path)}</b> (${pctS(TA.paths[0].share)} of runs)${TA.paths[1]?`; next: ${escH(TA.paths[1].path)} (${pctS(TA.paths[1].share)})`:''}.</p>
+  <div class="scroll" style="max-height:190px"><table><thead><tr><th>Task</th><th class="num">min/likely/max</th><th class="num">Critical</th><th>Evidence</th></tr></thead><tbody>
+  ${Object.entries(tp).map(([k,t]) => `<tr title="${escH(t.source)}${t.page?' · '+escH(t.page):''}${t.derivation?' · '+escH(t.derivation):''}"><td>${escH(t.label)}</td><td class="num">${t.min}/${t.mode}/${t.max}</td><td class="num">${pctS(crit[k])}</td><td><span class="tag ${t.evidence==='assumed'?'t-asm':'t-inf'}">${escH(t.evidence.replace(/_/g,' ').toUpperCase())}</span> ${escH(t.confidence)}</td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="note">Category: <b>${escH(c.label)}</b> (${escH(c.basis)}). Hover a task for its source. <a href="${lab}">Open this aircraft's category in the Monte Carlo lab →</a></p>`;
+}
+document.getElementById('taTarget').addEventListener('change', () => { loadArrivals(); loadAnalysis(true); });
+
 poll(); setInterval(poll, 3000);
+loadArrivals(); setInterval(loadArrivals, 15000); setInterval(() => loadAnalysis(true), 30000);
+{ const q = new URLSearchParams(location.search).get('select'); if(q) selected = q.toLowerCase(); }   // ?select=icao24 opens a panel
 </script>
 </body>
 </html>

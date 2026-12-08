@@ -1,0 +1,757 @@
+{
+ "version": 1,
+ "about": "Editable task-duration parameters (minutes) for the AeroFlow turnaround models. Triangular(min, mode, max) per task and aircraft category. 'evidence' is one of measured | published_planning_guidance | inferred | assumed. Manufacturer planning values are planning guidance, not Logan measurements.",
+ "reference_load_factor": 0.85,
+ "dag": {
+  "DEPLANE": {
+   "label": "Deplane passengers",
+   "res": "gate",
+   "preds": [],
+   "driver": "pax"
+  },
+  "BAG_UNLOAD": {
+   "label": "Unload bags",
+   "res": "baggage",
+   "preds": [],
+   "driver": "bags"
+  },
+  "INSPECT": {
+   "label": "Walk-around inspection",
+   "res": "mechanic",
+   "preds": [],
+   "driver": "fixed"
+  },
+  "FUEL": {
+   "label": "Refuel",
+   "res": "fuel",
+   "preds": [],
+   "driver": "fixed"
+  },
+  "CLEAN": {
+   "label": "Clean cabin",
+   "res": "cleaning",
+   "preds": [
+    "DEPLANE"
+   ],
+   "driver": "pax"
+  },
+  "CATER": {
+   "label": "Catering",
+   "res": "catering",
+   "preds": [
+    "DEPLANE"
+   ],
+   "driver": "pax"
+  },
+  "BAG_LOAD": {
+   "label": "Load bags",
+   "res": "baggage",
+   "preds": [
+    "BAG_UNLOAD"
+   ],
+   "driver": "bags"
+  },
+  "BOARD": {
+   "label": "Board passengers",
+   "res": "gate",
+   "preds": [
+    "CLEAN",
+    "CATER",
+    "FUEL",
+    "INSPECT"
+   ],
+   "driver": "pax"
+  },
+  "PUSH": {
+   "label": "Pushback",
+   "res": "tug",
+   "preds": [
+    "BOARD",
+    "BAG_LOAD"
+   ],
+   "driver": "fixed"
+  }
+ },
+ "resources": {
+  "baggage": {
+   "label": "Baggage crews",
+   "kind": "staff"
+  },
+  "cleaning": {
+   "label": "Cleaning crews",
+   "kind": "staff"
+  },
+  "mechanic": {
+   "label": "Mechanics",
+   "kind": "staff"
+  },
+  "fuel": {
+   "label": "Fuel trucks",
+   "kind": "equipment"
+  },
+  "catering": {
+   "label": "Catering trucks",
+   "kind": "equipment"
+  },
+  "tug": {
+   "label": "Pushback tugs",
+   "kind": "equipment"
+  }
+ },
+ "categories": {
+  "generic_narrow": {
+   "label": "Generic narrow-body (aircraft type unknown)",
+   "seats": [
+    150,
+    184
+   ],
+   "seats_basis": "inferred: lowest and highest of the cited b737 (160-184) and a320 (150-180) seat ranges",
+   "tasks": {
+    "DEPLANE": {
+     "min": 4.8,
+     "mode": 8.2,
+     "max": 11.8,
+     "source": "Inferred from this file's b737 (Boeing D6-58325-7 Rev C) and a320 (Airbus A320 AC May 2017) entries",
+     "url": null,
+     "published": null,
+     "page": "see b737 and a320 entries",
+     "evidence": "inferred",
+     "confidence": "low",
+     "derivation": "aircraft type unknown: mode = mean of b737 mode (9.0) and a320 mode (7.5); min = lower of the two mins, max = higher of the two maxes."
+    },
+    "BAG_UNLOAD": {
+     "min": 4.7,
+     "mode": 8.9,
+     "max": 13.3,
+     "source": "Inferred from this file's b737 (Boeing D6-58325-7 Rev C) and a320 (Airbus A320 AC May 2017) entries",
+     "url": null,
+     "published": null,
+     "page": "see b737 and a320 entries",
+     "evidence": "inferred",
+     "confidence": "low",
+     "derivation": "aircraft type unknown: mode = mean of b737 mode (11.8) and a320 mode (6.0); min = lower of the two mins, max = higher of the two maxes."
+    },
+    "INSPECT": {
+     "min": 7.0,
+     "mode": 10.0,
+     "max": 15.0,
+     "source": "AeroFlow placeholder prior (aeroflow/sim/taskgraph.py)",
+     "url": null,
+     "published": null,
+     "page": null,
+     "evidence": "assumed",
+     "confidence": "low",
+     "derivation": "project placeholder; min/max set at about 0.7x and 1.6x of the most likely value"
+    },
+    "FUEL": {
+     "min": 10.7,
+     "mode": 16.1,
+     "max": 22.6,
+     "source": "Inferred from this file's b737 (Boeing D6-58325-7 Rev C) and a320 (Airbus A320 AC May 2017) entries",
+     "url": null,
+     "published": null,
+     "page": "see b737 and a320 entries",
+     "evidence": "inferred",
+     "confidence": "low",
+     "derivation": "aircraft type unknown: mode = mean of b737 mode (16.2) and a320 mode (16.0); min = lower of the two mins, max = higher of the two maxes."
+    },
+    "CLEAN": {
+     "min": 8.8,
+     "mode": 11.0,
+     "max": 13.9,
+     "source": "Inferred from this file's b737 (Boeing D6-58325-7 Rev C) and a320 (Airbus A320 AC May 2017) entries",
+     "url": null,
+     "published": null,
+     "page": "see b737 and a320 entries",
+     "evidence": "inferred",
+     "confidence": "low",
+     "derivation": "aircraft type unknown: mode = mean of b737 mode (11.0) and a320 mode (11.0); min = lower of the two mins, max = higher of the two maxes."
+    },
+    "CATER": {
+     "min": 7.0,
+     "mode": 11.1,
+     "max": 15.4,
+     "source": "Inferred from this file's b737 (Boeing D6-58325-7 Rev C) and a320 (Airbus A320 AC May 2017) entries",
+     "url": null,
+     "published": null,
+     "page": "see b737 and a320 entries",
+     "evidence": "inferred",
+     "confidence": "low",
+     "derivation": "aircraft type unknown: mode = mean of b737 mode (9.0) and a320 mode (13.2); min = lower of the two mins, max = higher of the two maxes."
+    },
+    "BAG_LOAD": {
+     "min": 3.5,
+     "mode": 10.9,
+     "max": 20.4,
+     "source": "Inferred from this file's b737 (Boeing D6-58325-7 Rev C) and a320 (Airbus A320 AC May 2017) entries",
+     "url": null,
+     "published": null,
+     "page": "see b737 and a320 entries",
+     "evidence": "inferred",
+     "confidence": "low",
+     "derivation": "aircraft type unknown: mode = mean of b737 mode (15.8) and a320 mode (6.0); min = lower of the two mins, max = higher of the two maxes."
+    },
+    "BOARD": {
+     "min": 11.1,
+     "mode": 13.0,
+     "max": 15.4,
+     "source": "Inferred from this file's b737 (Boeing D6-58325-7 Rev C) and a320 (Airbus A320 AC May 2017) entries",
+     "url": null,
+     "published": null,
+     "page": "see b737 and a320 entries",
+     "evidence": "inferred",
+     "confidence": "low",
+     "derivation": "aircraft type unknown: mode = mean of b737 mode (13.5) and a320 mode (12.5); min = lower of the two mins, max = higher of the two maxes."
+    },
+    "PUSH": {
+     "min": 3.0,
+     "mode": 4.0,
+     "max": 7.0,
+     "source": "AeroFlow placeholder prior (aeroflow/sim/taskgraph.py)",
+     "url": null,
+     "published": null,
+     "page": null,
+     "evidence": "assumed",
+     "confidence": "low",
+     "derivation": "project placeholder; min/max set at about 0.7x and 1.6x of the most likely value"
+    }
+   }
+  },
+  "b737": {
+   "label": "Boeing 737 family",
+   "seats": [
+    160,
+    184
+   ],
+   "seats_basis": "737-800 seating capacity: 160 two-class, 184 all-economy (Boeing, Next-Generation 737 Airplane Characteristics for Airport Planning, D6-58325-7 Rev C, Oct 2025, Sec. 2.1.3 General Characteristics: Model 737-800, p. 2-4, https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf); the turnaround chart (Sec. 5.2.4) assumes 162 passengers. Other 737 variants are not separately represented.",
+   "tasks": {
+    "DEPLANE": {
+     "min": 5.7,
+     "mode": 9.0,
+     "max": 11.8,
+     "source": "Boeing, Next-Generation 737 Airplane Characteristics for Airport Planning, D6-58325-7 Rev C; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.4 'Terminal Operations - Turnaround Station: Model 737-800, -800W', p. 5-11 (PDF p. 141)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = chart 'Deplane passengers' 9.0 min. Chart assumptions: 737-800 turntime analysis, 162 passengers, 2 classes, 1 door, 100% passenger and cargo exchange, deplane 18 pax/min, board 12 pax/min, two belt loaders, 6875 US gal fuel by 1-nozzle hydrant at 50 psig, 1 galley truck, total 37.5 min. Chart activity times exclude equipment positioning. min/max = mode x (observed min/mean = 3.46/5.457 = 0.634) and x (observed max/mean = 7.14/5.457 = 1.308), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 6, operation A6 passenger disembarking ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "BAG_UNLOAD": {
+     "min": 9.2,
+     "mode": 11.8,
+     "max": 13.3,
+     "source": "Boeing, Next-Generation 737 Airplane Characteristics for Airport Planning, D6-58325-7 Rev C; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.4 'Terminal Operations - Turnaround Station: Model 737-800, -800W', p. 5-11 (PDF p. 141)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "Chart lists 'Unload aft compartment' 5.4 min and 'Unload fwd compartment' 8.2 min, staggered with partial overlap. mode = elapsed time from start of aft unload to end of fwd unload, read from the bar positions (about 2.0 to 13.8 min, reading accuracy about +/-0.3 min) = 11.8 min. Bulk cargo is shown as 'available time' and not used. Chart assumptions: 737-800 turntime analysis, 162 passengers, 2 classes, 1 door, 100% passenger and cargo exchange, deplane 18 pax/min, board 12 pax/min, two belt loaders, 6875 US gal fuel by 1-nozzle hydrant at 50 psig, 1 galley truck, total 37.5 min. Chart activity times exclude equipment positioning. min/max = mode x (observed min/mean = 9.36/12.001 = 0.780) and x (observed max/mean = 13.48/12.001 = 1.123), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 8, operation A17 baggage unloading ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "INSPECT": {
+     "min": 7.0,
+     "mode": 10.0,
+     "max": 15.0,
+     "source": "AeroFlow placeholder prior (aeroflow/sim/taskgraph.py)",
+     "url": null,
+     "published": null,
+     "page": null,
+     "evidence": "assumed",
+     "confidence": "low",
+     "derivation": "placeholder copied from the generic narrow-body prior"
+    },
+    "FUEL": {
+     "min": 10.9,
+     "mode": 16.2,
+     "max": 22.6,
+     "source": "Boeing, Next-Generation 737 Airplane Characteristics for Airport Planning, D6-58325-7 Rev C; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.4 'Terminal Operations - Turnaround Station: Model 737-800, -800W', p. 5-11 (PDF p. 141)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = chart 'Fuel airplane' 16.2 min. Chart assumptions: 737-800 turntime analysis, 162 passengers, 2 classes, 1 door, 100% passenger and cargo exchange, deplane 18 pax/min, board 12 pax/min, two belt loaders, 6875 US gal fuel by 1-nozzle hydrant at 50 psig, 1 galley truck, total 37.5 min. Chart activity times exclude equipment positioning. min/max = mode x (observed min/mean = 5.53/8.256 = 0.670) and x (observed max/mean = 11.54/8.256 = 1.398), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 6, operation A8 refueling ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "CLEAN": {
+     "min": 8.8,
+     "mode": 11.0,
+     "max": 13.9,
+     "source": "Boeing, Next-Generation 737 Airplane Characteristics for Airport Planning, D6-58325-7 Rev C; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.4 'Terminal Operations - Turnaround Station: Model 737-800, -800W', p. 5-11 (PDF p. 141)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = chart 'Service cabin' 11.0 min (shown within 'available time'). Chart assumptions: 737-800 turntime analysis, 162 passengers, 2 classes, 1 door, 100% passenger and cargo exchange, deplane 18 pax/min, board 12 pax/min, two belt loaders, 6875 US gal fuel by 1-nozzle hydrant at 50 psig, 1 galley truck, total 37.5 min. Chart activity times exclude equipment positioning. min/max = mode x (observed min/mean = 12.18/15.293 = 0.796) and x (observed max/mean = 19.36/15.293 = 1.266), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 6, operation A10 aircraft cleaning ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "CATER": {
+     "min": 7.0,
+     "mode": 9.0,
+     "max": 10.5,
+     "source": "Boeing, Next-Generation 737 Airplane Characteristics for Airport Planning, D6-58325-7 Rev C; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.4 'Terminal Operations - Turnaround Station: Model 737-800, -800W', p. 5-11 (PDF p. 141)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = 'Service forward galley' 4.0 + 'Service aft galley' 5.0 = 9.0 min; one galley truck so the galleys are served one after the other (truck repositioning excluded). Chart assumptions: 737-800 turntime analysis, 162 passengers, 2 classes, 1 door, 100% passenger and cargo exchange, deplane 18 pax/min, board 12 pax/min, two belt loaders, 6875 US gal fuel by 1-nozzle hydrant at 50 psig, 1 galley truck, total 37.5 min. Chart activity times exclude equipment positioning. min/max = mode x (observed min/mean = 12.26/15.763 = 0.778) and x (observed max/mean = 18.36/15.763 = 1.165), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 9, operation A22 catering loading ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "BAG_LOAD": {
+     "min": 9.2,
+     "mode": 15.8,
+     "max": 20.4,
+     "source": "Boeing, Next-Generation 737 Airplane Characteristics for Airport Planning, D6-58325-7 Rev C; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.4 'Terminal Operations - Turnaround Station: Model 737-800, -800W', p. 5-11 (PDF p. 141)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "Chart lists 'Load fwd compartment' 12.6 min and 'Load aft compartment' 8.4 min, staggered. mode = elapsed time from start of fwd load to end of aft load read from the bar positions (about 13.9 to 29.7 min, +/-0.3 min) = 15.8 min. Chart assumptions: 737-800 turntime analysis, 162 passengers, 2 classes, 1 door, 100% passenger and cargo exchange, deplane 18 pax/min, board 12 pax/min, two belt loaders, 6875 US gal fuel by 1-nozzle hydrant at 50 psig, 1 galley truck, total 37.5 min. Chart activity times exclude equipment positioning. min/max = mode x (observed min/mean = 9.56/16.430 = 0.582) and x (observed max/mean = 21.23/16.430 = 1.292), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 8, operation A18 baggage loading ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "BOARD": {
+     "min": 12.0,
+     "mode": 13.5,
+     "max": 15.4,
+     "source": "Boeing, Next-Generation 737 Airplane Characteristics for Airport Planning, D6-58325-7 Rev C; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.4 'Terminal Operations - Turnaround Station: Model 737-800, -800W', p. 5-11 (PDF p. 141)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = chart 'Board passengers' 13.5 min. Chart assumptions: 737-800 turntime analysis, 162 passengers, 2 classes, 1 door, 100% passenger and cargo exchange, deplane 18 pax/min, board 12 pax/min, two belt loaders, 6875 US gal fuel by 1-nozzle hydrant at 50 psig, 1 galley truck, total 37.5 min. Chart activity times exclude equipment positioning. min/max = mode x (observed min/mean = 12.06/13.569 = 0.889) and x (observed max/mean = 15.51/13.569 = 1.143), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 9, operation A23 passenger boarding ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "PUSH": {
+     "min": 3.0,
+     "mode": 4.0,
+     "max": 7.0,
+     "source": "AeroFlow placeholder prior (aeroflow/sim/taskgraph.py)",
+     "url": null,
+     "published": null,
+     "page": null,
+     "evidence": "assumed",
+     "confidence": "low",
+     "derivation": "placeholder copied from the generic narrow-body prior"
+    }
+   }
+  },
+  "a320": {
+   "label": "Airbus A320 family",
+   "seats": [
+    150,
+    180
+   ],
+   "seats_basis": "A320: 150 seats typical two-class (12 F/C + 138 Y/C; AC 2-4-1 FIGURE-2-4-1-991-009-A01, Page 3, PDF p. 55) and 180 standard single-class (AC 2-1-1 table, PDF p. 30); Airbus, A320 Aircraft Characteristics - Airport and Maintenance Planning (AC), Rev. May 01/17 (copy hosted by SKYbrary), https://skybrary.aero/sites/default/files/bookshelf/2369.pdf. A319/A321 are not separately represented.",
+   "tasks": {
+    "DEPLANE": {
+     "min": 4.8,
+     "mode": 7.5,
+     "max": 9.8,
+     "source": "Airbus, A320 Aircraft Characteristics - Airport and Maintenance Planning (AC), Rev. May 01/17 (copy hosted by SKYbrary); spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://skybrary.aero/sites/default/files/bookshelf/2369.pdf",
+     "published": "2017-05-01",
+     "page": "Ch. 5-2-0 'Terminal Operations - Full Servicing Turn Round Time Chart', pp. 1-3, FIGURE-5-2-0-991-006-A01 (PDF pp. 197-199)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = 150 pax / 20 pax/min = 7.5 min (stated assumptions; matches the chart bar). Chart assumptions (A320-200/A320neo, TRT 44 min): 150 pax (12 F/C + 138 Y/C), 100% deplane and board, 1 PBB at door L1, deplaning 20 pax/min, boarding 12 pax/min, LPS + headcounting +2 min; 2 cargo loaders + 1 belt loader, 3 FWD + 4 AFT containers + 500 kg bulk, 1.5 min/container, bulk 150 kg/min unload and 120 kg/min load; 20 000 l at 50 psig, one hose; 1 catering truck serving R1 (4 FSTE) then R2 (7 FSTE) at 1.2 min/FSTE; cleaning 'in available time'. Activity times exclude GSE positioning. min/max = mode x (observed min/mean = 3.46/5.457 = 0.634) and x (observed max/mean = 7.14/5.457 = 1.308), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 6, operation A6 passenger disembarking ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "BAG_UNLOAD": {
+     "min": 4.7,
+     "mode": 6.0,
+     "max": 6.7,
+     "source": "Airbus, A320 Aircraft Characteristics - Airport and Maintenance Planning (AC), Rev. May 01/17 (copy hosted by SKYbrary); spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://skybrary.aero/sites/default/files/bookshelf/2369.pdf",
+     "published": "2017-05-01",
+     "page": "Ch. 5-2-0 'Terminal Operations - Full Servicing Turn Round Time Chart', pp. 1-3, FIGURE-5-2-0-991-006-A01 (PDF pp. 197-199)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "FWD 3 x 1.5 = 4.5 min, AFT 4 x 1.5 = 6.0 min, bulk 500/150 = 3.3 min, all started together on separate loaders in the chart; mode = longest = 6.0 min. Chart assumptions (A320-200/A320neo, TRT 44 min): 150 pax (12 F/C + 138 Y/C), 100% deplane and board, 1 PBB at door L1, deplaning 20 pax/min, boarding 12 pax/min, LPS + headcounting +2 min; 2 cargo loaders + 1 belt loader, 3 FWD + 4 AFT containers + 500 kg bulk, 1.5 min/container, bulk 150 kg/min unload and 120 kg/min load; 20 000 l at 50 psig, one hose; 1 catering truck serving R1 (4 FSTE) then R2 (7 FSTE) at 1.2 min/FSTE; cleaning 'in available time'. Activity times exclude GSE positioning. min/max = mode x (observed min/mean = 9.36/12.001 = 0.780) and x (observed max/mean = 13.48/12.001 = 1.123), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 8, operation A17 baggage unloading ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "INSPECT": {
+     "min": 7.0,
+     "mode": 10.0,
+     "max": 15.0,
+     "source": "AeroFlow placeholder prior (aeroflow/sim/taskgraph.py)",
+     "url": null,
+     "published": null,
+     "page": null,
+     "evidence": "assumed",
+     "confidence": "low",
+     "derivation": "placeholder copied from the generic narrow-body prior"
+    },
+    "FUEL": {
+     "min": 10.7,
+     "mode": 16.0,
+     "max": 22.4,
+     "source": "Airbus, A320 Aircraft Characteristics - Airport and Maintenance Planning (AC), Rev. May 01/17 (copy hosted by SKYbrary); spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://skybrary.aero/sites/default/files/bookshelf/2369.pdf",
+     "published": "2017-05-01",
+     "page": "Ch. 5-2-0 'Terminal Operations - Full Servicing Turn Round Time Chart', pp. 1-3, FIGURE-5-2-0-991-006-A01 (PDF pp. 197-199)",
+     "evidence": "published_planning_guidance",
+     "confidence": "low",
+     "derivation": "The text states no refuelling flow time; mode = length of the green 'Refueling' activity bar measured from the chart (about 9.6 to 25.6 min on a 0-50 min axis; measurement checked against the catering bars, which match their stated 4.8 and 8.4 min to within 0.1 min) = 16.0 min. Chart assumptions (A320-200/A320neo, TRT 44 min): 150 pax (12 F/C + 138 Y/C), 100% deplane and board, 1 PBB at door L1, deplaning 20 pax/min, boarding 12 pax/min, LPS + headcounting +2 min; 2 cargo loaders + 1 belt loader, 3 FWD + 4 AFT containers + 500 kg bulk, 1.5 min/container, bulk 150 kg/min unload and 120 kg/min load; 20 000 l at 50 psig, one hose; 1 catering truck serving R1 (4 FSTE) then R2 (7 FSTE) at 1.2 min/FSTE; cleaning 'in available time'. Activity times exclude GSE positioning. min/max = mode x (observed min/mean = 5.53/8.256 = 0.670) and x (observed max/mean = 11.54/8.256 = 1.398), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 6, operation A8 refueling ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "CLEAN": {
+     "min": 8.8,
+     "mode": 11.0,
+     "max": 13.9,
+     "source": "Boeing, Next-Generation 737 Airplane Characteristics for Airport Planning, D6-58325-7 Rev C (cross-type inference); spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.4 'Terminal Operations - Turnaround Station: Model 737-800, -800W', p. 5-11 (PDF p. 141); Airbus window from Ch. 5-2-0 'Terminal Operations - Full Servicing Turn Round Time Chart', pp. 1-3, FIGURE-5-2-0-991-006-A01 (PDF pp. 197-199)",
+     "evidence": "inferred",
+     "confidence": "low",
+     "derivation": "The Airbus chart gives no cleaning duration ('cleaning is performed in available time'; window about 9.6 to 28.3 min = 18.7 min, chart reading). mode inferred from the Boeing 737-800 chart 'Service cabin' 11.0 min (162 pax, similar cabin size). min/max = mode x (observed min/mean = 12.18/15.293 = 0.796) and x (observed max/mean = 19.36/15.293 = 1.266), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 6, operation A10 aircraft cleaning ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "CATER": {
+     "min": 10.3,
+     "mode": 13.2,
+     "max": 15.4,
+     "source": "Airbus, A320 Aircraft Characteristics - Airport and Maintenance Planning (AC), Rev. May 01/17 (copy hosted by SKYbrary); spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://skybrary.aero/sites/default/files/bookshelf/2369.pdf",
+     "published": "2017-05-01",
+     "page": "Ch. 5-2-0 'Terminal Operations - Full Servicing Turn Round Time Chart', pp. 1-3, FIGURE-5-2-0-991-006-A01 (PDF pp. 197-199)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = (4 + 7) FSTE x 1.2 min = 4.8 + 8.4 = 13.2 min, served sequentially by one truck; the +2 min drive between doors and positioning/removal are excluded. Chart assumptions (A320-200/A320neo, TRT 44 min): 150 pax (12 F/C + 138 Y/C), 100% deplane and board, 1 PBB at door L1, deplaning 20 pax/min, boarding 12 pax/min, LPS + headcounting +2 min; 2 cargo loaders + 1 belt loader, 3 FWD + 4 AFT containers + 500 kg bulk, 1.5 min/container, bulk 150 kg/min unload and 120 kg/min load; 20 000 l at 50 psig, one hose; 1 catering truck serving R1 (4 FSTE) then R2 (7 FSTE) at 1.2 min/FSTE; cleaning 'in available time'. Activity times exclude GSE positioning. min/max = mode x (observed min/mean = 12.26/15.763 = 0.778) and x (observed max/mean = 18.36/15.763 = 1.165), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 9, operation A22 catering loading ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "BAG_LOAD": {
+     "min": 3.5,
+     "mode": 6.0,
+     "max": 7.8,
+     "source": "Airbus, A320 Aircraft Characteristics - Airport and Maintenance Planning (AC), Rev. May 01/17 (copy hosted by SKYbrary); spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://skybrary.aero/sites/default/files/bookshelf/2369.pdf",
+     "published": "2017-05-01",
+     "page": "Ch. 5-2-0 'Terminal Operations - Full Servicing Turn Round Time Chart', pp. 1-3, FIGURE-5-2-0-991-006-A01 (PDF pp. 197-199)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "FWD 3 x 1.5 = 4.5 min, AFT 4 x 1.5 = 6.0 min, bulk 500/120 = 4.2 min, in parallel; mode = longest = 6.0 min. Note: containerised loading; US A320 operators often load bulk, which is slower. Chart assumptions (A320-200/A320neo, TRT 44 min): 150 pax (12 F/C + 138 Y/C), 100% deplane and board, 1 PBB at door L1, deplaning 20 pax/min, boarding 12 pax/min, LPS + headcounting +2 min; 2 cargo loaders + 1 belt loader, 3 FWD + 4 AFT containers + 500 kg bulk, 1.5 min/container, bulk 150 kg/min unload and 120 kg/min load; 20 000 l at 50 psig, one hose; 1 catering truck serving R1 (4 FSTE) then R2 (7 FSTE) at 1.2 min/FSTE; cleaning 'in available time'. Activity times exclude GSE positioning. min/max = mode x (observed min/mean = 9.56/16.430 = 0.582) and x (observed max/mean = 21.23/16.430 = 1.292), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 8, operation A18 baggage loading ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "BOARD": {
+     "min": 11.1,
+     "mode": 12.5,
+     "max": 14.3,
+     "source": "Airbus, A320 Aircraft Characteristics - Airport and Maintenance Planning (AC), Rev. May 01/17 (copy hosted by SKYbrary); spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://skybrary.aero/sites/default/files/bookshelf/2369.pdf",
+     "published": "2017-05-01",
+     "page": "Ch. 5-2-0 'Terminal Operations - Full Servicing Turn Round Time Chart', pp. 1-3, FIGURE-5-2-0-991-006-A01 (PDF pp. 197-199)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = 150 pax / 12 pax/min = 12.5 min (matches chart bar); the separate +2 min LPS/headcounting allowance is not included. Chart assumptions (A320-200/A320neo, TRT 44 min): 150 pax (12 F/C + 138 Y/C), 100% deplane and board, 1 PBB at door L1, deplaning 20 pax/min, boarding 12 pax/min, LPS + headcounting +2 min; 2 cargo loaders + 1 belt loader, 3 FWD + 4 AFT containers + 500 kg bulk, 1.5 min/container, bulk 150 kg/min unload and 120 kg/min load; 20 000 l at 50 psig, one hose; 1 catering truck serving R1 (4 FSTE) then R2 (7 FSTE) at 1.2 min/FSTE; cleaning 'in available time'. Activity times exclude GSE positioning. min/max = mode x (observed min/mean = 12.06/13.569 = 0.889) and x (observed max/mean = 15.51/13.569 = 1.143), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 9, operation A23 passenger boarding ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "PUSH": {
+     "min": 3.0,
+     "mode": 4.0,
+     "max": 7.0,
+     "source": "AeroFlow placeholder prior (aeroflow/sim/taskgraph.py)",
+     "url": null,
+     "published": null,
+     "page": null,
+     "evidence": "assumed",
+     "confidence": "low",
+     "derivation": "placeholder copied from the generic narrow-body prior"
+    }
+   }
+  },
+  "regional": {
+   "label": "Regional jet (E-Jet / CRJ)",
+   "seats": [
+    50,
+    88
+   ],
+   "seats_basis": "placeholder range; not replaced: the only regional chart obtained is for the E190 (98 seats standard, 106 maximum; APM 1901 Sec. 2), while this category mostly covers smaller E175/CRJ aircraft.",
+   "tasks": {
+    "DEPLANE": {
+     "min": 2.6,
+     "mode": 4.1,
+     "max": 5.4,
+     "source": "Embraer, Embraer 190 Airport Planning Manual APM 1901, Rev 24; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://embraer.com/media/jwsj1u1u/e190apm_apm_190-1.pdf",
+     "published": "2024-11-29",
+     "page": "Section 05, 5.3 'Terminal Operations - Turnaround Station', Figure 5.4 'Air Terminal Operation - Turnaround Station', Section 05 pp. 5-6 of 19 (PDF pp. 85-86)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = chart 'Passengers deplane' 4.1 min. Chart assumptions: load factor 100%, deplane 24 pax/min, enplane 16 pax/min, 1.2 bags/pax, refuel 80% at 290 gpm, galley FWD and aft in parallel, baggage unloading/loading FWD/aft in parallel, only FWD passenger door used. 98-seat standard configuration (APM Sec. 2). Chart is for the E190, larger than E175/CRJ, so values are conservative for smaller regional jets. min/max = mode x (observed min/mean = 3.46/5.457 = 0.634) and x (observed max/mean = 7.14/5.457 = 1.308), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 6, operation A6 passenger disembarking ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "BAG_UNLOAD": {
+     "min": 3.4,
+     "mode": 4.3,
+     "max": 4.8,
+     "source": "Embraer, Embraer 190 Airport Planning Manual APM 1901, Rev 24; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://embraer.com/media/jwsj1u1u/e190apm_apm_190-1.pdf",
+     "published": "2024-11-29",
+     "page": "Section 05, 5.3 'Terminal Operations - Turnaround Station', Figure 5.4 'Air Terminal Operation - Turnaround Station', Section 05 pp. 5-6 of 19 (PDF pp. 85-86)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "FWD unload 4.3 and rear unload 3.5 min in parallel; mode = longer = 4.3 min. Chart assumptions: load factor 100%, deplane 24 pax/min, enplane 16 pax/min, 1.2 bags/pax, refuel 80% at 290 gpm, galley FWD and aft in parallel, baggage unloading/loading FWD/aft in parallel, only FWD passenger door used. 98-seat standard configuration (APM Sec. 2). Chart is for the E190, larger than E175/CRJ, so values are conservative for smaller regional jets. min/max = mode x (observed min/mean = 9.36/12.001 = 0.780) and x (observed max/mean = 13.48/12.001 = 1.123), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 8, operation A17 baggage unloading ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "INSPECT": {
+     "min": 7.0,
+     "mode": 10.0,
+     "max": 15.0,
+     "source": "AeroFlow placeholder prior (aeroflow/sim/taskgraph.py)",
+     "url": null,
+     "published": null,
+     "page": null,
+     "evidence": "assumed",
+     "confidence": "low",
+     "derivation": "placeholder copied from the generic narrow-body prior; regional-specific values pending research"
+    },
+    "FUEL": {
+     "min": 7.8,
+     "mode": 11.7,
+     "max": 16.4,
+     "source": "Embraer, Embraer 190 Airport Planning Manual APM 1901, Rev 24; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://embraer.com/media/jwsj1u1u/e190apm_apm_190-1.pdf",
+     "published": "2024-11-29",
+     "page": "Section 05, 5.3 'Terminal Operations - Turnaround Station', Figure 5.4 'Air Terminal Operation - Turnaround Station', Section 05 pp. 5-6 of 19 (PDF pp. 85-86)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = chart 'Fuel service' 11.7 min. Chart assumptions: load factor 100%, deplane 24 pax/min, enplane 16 pax/min, 1.2 bags/pax, refuel 80% at 290 gpm, galley FWD and aft in parallel, baggage unloading/loading FWD/aft in parallel, only FWD passenger door used. 98-seat standard configuration (APM Sec. 2). Chart is for the E190, larger than E175/CRJ, so values are conservative for smaller regional jets. min/max = mode x (observed min/mean = 5.53/8.256 = 0.670) and x (observed max/mean = 11.54/8.256 = 1.398), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 6, operation A8 refueling ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "CLEAN": {
+     "min": 4.9,
+     "mode": 6.1,
+     "max": 7.7,
+     "source": "Embraer, Embraer 190 Airport Planning Manual APM 1901, Rev 24; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://embraer.com/media/jwsj1u1u/e190apm_apm_190-1.pdf",
+     "published": "2024-11-29",
+     "page": "Section 05, 5.3 'Terminal Operations - Turnaround Station', Figure 5.4 'Air Terminal Operation - Turnaround Station', Section 05 pp. 5-6 of 19 (PDF pp. 85-86)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = chart 'Airplane interior services' 6.1 min. Chart assumptions: load factor 100%, deplane 24 pax/min, enplane 16 pax/min, 1.2 bags/pax, refuel 80% at 290 gpm, galley FWD and aft in parallel, baggage unloading/loading FWD/aft in parallel, only FWD passenger door used. 98-seat standard configuration (APM Sec. 2). Chart is for the E190, larger than E175/CRJ, so values are conservative for smaller regional jets. min/max = mode x (observed min/mean = 12.18/15.293 = 0.796) and x (observed max/mean = 19.36/15.293 = 1.266), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 6, operation A10 aircraft cleaning ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "CATER": {
+     "min": 5.4,
+     "mode": 7.0,
+     "max": 8.2,
+     "source": "Embraer, Embraer 190 Airport Planning Manual APM 1901, Rev 24; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://embraer.com/media/jwsj1u1u/e190apm_apm_190-1.pdf",
+     "published": "2024-11-29",
+     "page": "Section 05, 5.3 'Terminal Operations - Turnaround Station', Figure 5.4 'Air Terminal Operation - Turnaround Station', Section 05 pp. 5-6 of 19 (PDF pp. 85-86)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = chart 'Galley servicing-FWD' 7.0 and '-AFT' 7.0 min, done in parallel, so 7.0 min. Chart assumptions: load factor 100%, deplane 24 pax/min, enplane 16 pax/min, 1.2 bags/pax, refuel 80% at 290 gpm, galley FWD and aft in parallel, baggage unloading/loading FWD/aft in parallel, only FWD passenger door used. 98-seat standard configuration (APM Sec. 2). Chart is for the E190, larger than E175/CRJ, so values are conservative for smaller regional jets. min/max = mode x (observed min/mean = 12.26/15.763 = 0.778) and x (observed max/mean = 18.36/15.763 = 1.165), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 9, operation A22 catering loading ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "BAG_LOAD": {
+     "min": 4.1,
+     "mode": 7.1,
+     "max": 9.2,
+     "source": "Embraer, Embraer 190 Airport Planning Manual APM 1901, Rev 24; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://embraer.com/media/jwsj1u1u/e190apm_apm_190-1.pdf",
+     "published": "2024-11-29",
+     "page": "Section 05, 5.3 'Terminal Operations - Turnaround Station', Figure 5.4 'Air Terminal Operation - Turnaround Station', Section 05 pp. 5-6 of 19 (PDF pp. 85-86)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "FWD load 7.1 and aft load 5.8 min in parallel; mode = longer = 7.1 min (0.5 min 'time between unloading/loading' not included). Chart assumptions: load factor 100%, deplane 24 pax/min, enplane 16 pax/min, 1.2 bags/pax, refuel 80% at 290 gpm, galley FWD and aft in parallel, baggage unloading/loading FWD/aft in parallel, only FWD passenger door used. 98-seat standard configuration (APM Sec. 2). Chart is for the E190, larger than E175/CRJ, so values are conservative for smaller regional jets. min/max = mode x (observed min/mean = 9.56/16.430 = 0.582) and x (observed max/mean = 21.23/16.430 = 1.292), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 8, operation A18 baggage loading ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "BOARD": {
+     "min": 5.4,
+     "mode": 6.1,
+     "max": 7.0,
+     "source": "Embraer, Embraer 190 Airport Planning Manual APM 1901, Rev 24; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://embraer.com/media/jwsj1u1u/e190apm_apm_190-1.pdf",
+     "published": "2024-11-29",
+     "page": "Section 05, 5.3 'Terminal Operations - Turnaround Station', Figure 5.4 'Air Terminal Operation - Turnaround Station', Section 05 pp. 5-6 of 19 (PDF pp. 85-86)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = chart 'Passengers enplane' 6.1 min. Chart assumptions: load factor 100%, deplane 24 pax/min, enplane 16 pax/min, 1.2 bags/pax, refuel 80% at 290 gpm, galley FWD and aft in parallel, baggage unloading/loading FWD/aft in parallel, only FWD passenger door used. 98-seat standard configuration (APM Sec. 2). Chart is for the E190, larger than E175/CRJ, so values are conservative for smaller regional jets. min/max = mode x (observed min/mean = 12.06/13.569 = 0.889) and x (observed max/mean = 15.51/13.569 = 1.143), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 9, operation A23 passenger boarding ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "PUSH": {
+     "min": 1.2,
+     "mode": 2.0,
+     "max": 2.6,
+     "source": "Embraer, Embraer 190 Airport Planning Manual APM 1901, Rev 24; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://embraer.com/media/jwsj1u1u/e190apm_apm_190-1.pdf",
+     "published": "2024-11-29",
+     "page": "Section 05, 5.3 'Terminal Operations - Turnaround Station', Figure 5.4 'Air Terminal Operation - Turnaround Station', Section 05 pp. 5-6 of 19 (PDF pp. 85-86)",
+     "evidence": "published_planning_guidance",
+     "confidence": "low",
+     "derivation": "mode = chart 'Push back / engines start' 2.0 min. Spread taken from the closest measured operation (engine start and roll-off, power-out from a stand), not a tug pushback. Chart assumptions: load factor 100%, deplane 24 pax/min, enplane 16 pax/min, 1.2 bags/pax, refuel 80% at 290 gpm, galley FWD and aft in parallel, baggage unloading/loading FWD/aft in parallel, only FWD passenger door used. 98-seat standard configuration (APM Sec. 2). Chart is for the E190, larger than E175/CRJ, so values are conservative for smaller regional jets. min/max = mode x (observed min/mean = 2.46/4.076 = 0.604) and x (observed max/mean = 5.2/4.076 = 1.276), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 10, operation A30 engine start and roll-off ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    }
+   }
+  },
+  "wide": {
+   "label": "Wide-body",
+   "seats": [
+    290,
+    360
+   ],
+   "seats_basis": "787-9: 290 dual-class seats (Boeing, 787 Airplane Characteristics for Airport Planning, D6-58333 Rev Q, Oct 2025, Sec. 2.1.2 General Characteristics: Model 787-9, p. 2-3) to 360 passengers assumed in the 787-9 turntime chart (Sec. 5.2.2, p. 5-9); https://www.boeing.com/content/dam/boeing/v2/airports/acaps/787_ACAP_Rev_Q.pdf. Other wide-bodies (767, 777, A330, A350) are not separately represented.",
+   "tasks": {
+    "DEPLANE": {
+     "min": 5.7,
+     "mode": 9.0,
+     "max": 11.8,
+     "source": "Boeing, 787 Airplane Characteristics for Airport Planning, D6-58333 Rev Q; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/787_ACAP_Rev_Q.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.2 'Terminal Operations, Turntime Analysis - Turnaround Station: Model 787-9', p. 5-9 (PDF p. 94)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = chart 'Deplane passengers' 9.0 min. Chart assumptions: 100% passenger and cargo exchange, 360 passengers, 2 classes, 1 door, deplane 40 pax/min, board 25 pax/min, 2 galley trucks, 16 containers aft, 20 forward, bulk is available time, 29,654 US gal fuel with 4-nozzle hydrant fueling at 50 psig, cabin service is available time. Activity times exclude equipment positioning. min/max = mode x (observed min/mean = 3.46/5.457 = 0.634) and x (observed max/mean = 7.14/5.457 = 1.308), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 6, operation A6 passenger disembarking ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "BAG_UNLOAD": {
+     "min": 15.6,
+     "mode": 20.0,
+     "max": 22.5,
+     "source": "Boeing, 787 Airplane Characteristics for Airport Planning, D6-58333 Rev Q; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/787_ACAP_Rev_Q.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.2 'Terminal Operations, Turntime Analysis - Turnaround Station: Model 787-9', p. 5-9 (PDF p. 94)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "Unload forward 20.0 and aft 16.0 min, both starting at 2 min (parallel); mode = longer = 20.0 min. Chart assumptions: 100% passenger and cargo exchange, 360 passengers, 2 classes, 1 door, deplane 40 pax/min, board 25 pax/min, 2 galley trucks, 16 containers aft, 20 forward, bulk is available time, 29,654 US gal fuel with 4-nozzle hydrant fueling at 50 psig, cabin service is available time. Activity times exclude equipment positioning. min/max = mode x (observed min/mean = 9.36/12.001 = 0.780) and x (observed max/mean = 13.48/12.001 = 1.123), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 8, operation A17 baggage unloading ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "INSPECT": {
+     "min": 12.6,
+     "mode": 18.0,
+     "max": 27.0,
+     "source": "AeroFlow placeholder prior (aeroflow/sim/taskgraph.py)",
+     "url": null,
+     "published": null,
+     "page": null,
+     "evidence": "assumed",
+     "confidence": "low",
+     "derivation": "placeholder: narrow-body prior x 1.8 (CATEGORY_FACTOR in aeroflow/sim/taskgraph.py), an assumption"
+    },
+    "FUEL": {
+     "min": 23.4,
+     "mode": 35.0,
+     "max": 48.9,
+     "source": "Boeing, 787 Airplane Characteristics for Airport Planning, D6-58333 Rev Q; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/787_ACAP_Rev_Q.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.2 'Terminal Operations, Turntime Analysis - Turnaround Station: Model 787-9', p. 5-9 (PDF p. 94)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = chart 'Fuel airplane' 35.0 min. Chart assumptions: 100% passenger and cargo exchange, 360 passengers, 2 classes, 1 door, deplane 40 pax/min, board 25 pax/min, 2 galley trucks, 16 containers aft, 20 forward, bulk is available time, 29,654 US gal fuel with 4-nozzle hydrant fueling at 50 psig, cabin service is available time. Activity times exclude equipment positioning. min/max = mode x (observed min/mean = 5.53/8.256 = 0.670) and x (observed max/mean = 11.54/8.256 = 1.398), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 6, operation A8 refueling ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "CLEAN": {
+     "min": 13.5,
+     "mode": 17.0,
+     "max": 21.5,
+     "source": "Boeing, 787 Airplane Characteristics for Airport Planning, D6-58333 Rev Q; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/787_ACAP_Rev_Q.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.2 'Terminal Operations, Turntime Analysis - Turnaround Station: Model 787-9', p. 5-9 (PDF p. 94)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = chart 'Service cabin' 17.0 min (available time). Chart assumptions: 100% passenger and cargo exchange, 360 passengers, 2 classes, 1 door, deplane 40 pax/min, board 25 pax/min, 2 galley trucks, 16 containers aft, 20 forward, bulk is available time, 29,654 US gal fuel with 4-nozzle hydrant fueling at 50 psig, cabin service is available time. Activity times exclude equipment positioning. min/max = mode x (observed min/mean = 12.18/15.293 = 0.796) and x (observed max/mean = 19.36/15.293 = 1.266), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 6, operation A10 aircraft cleaning ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "CATER": {
+     "min": 14.0,
+     "mode": 18.0,
+     "max": 21.0,
+     "source": "Boeing, 787 Airplane Characteristics for Airport Planning, D6-58333 Rev Q; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/787_ACAP_Rev_Q.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.2 'Terminal Operations, Turntime Analysis - Turnaround Station: Model 787-9', p. 5-9 (PDF p. 94)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "Chart: forward galley 10.0, mid galley 4.0, aft galley 18.0 min with 2 galley trucks (fwd then mid on one truck = 14.0; aft on the other = 18.0, in parallel); mode = longer path = 18.0 min. Chart assumptions: 100% passenger and cargo exchange, 360 passengers, 2 classes, 1 door, deplane 40 pax/min, board 25 pax/min, 2 galley trucks, 16 containers aft, 20 forward, bulk is available time, 29,654 US gal fuel with 4-nozzle hydrant fueling at 50 psig, cabin service is available time. Activity times exclude equipment positioning. min/max = mode x (observed min/mean = 12.26/15.763 = 0.778) and x (observed max/mean = 18.36/15.763 = 1.165), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 9, operation A22 catering loading ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "BAG_LOAD": {
+     "min": 15.1,
+     "mode": 26.0,
+     "max": 33.6,
+     "source": "Boeing, 787 Airplane Characteristics for Airport Planning, D6-58333 Rev Q; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/787_ACAP_Rev_Q.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.2 'Terminal Operations, Turntime Analysis - Turnaround Station: Model 787-9', p. 5-9 (PDF p. 94)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "Load fwd 20.0 min starts when fwd unload ends (22 min); load aft 16.0 min ends at 48 min (starts 32 min); mode = elapsed from first load start to last load end = 48 - 22 = 26.0 min (chart positions). Chart assumptions: 100% passenger and cargo exchange, 360 passengers, 2 classes, 1 door, deplane 40 pax/min, board 25 pax/min, 2 galley trucks, 16 containers aft, 20 forward, bulk is available time, 29,654 US gal fuel with 4-nozzle hydrant fueling at 50 psig, cabin service is available time. Activity times exclude equipment positioning. min/max = mode x (observed min/mean = 9.56/16.430 = 0.582) and x (observed max/mean = 21.23/16.430 = 1.292), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 8, operation A18 baggage loading ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "BOARD": {
+     "min": 17.8,
+     "mode": 20.0,
+     "max": 22.9,
+     "source": "Boeing, 787 Airplane Characteristics for Airport Planning, D6-58333 Rev Q; spread: Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002",
+     "url": "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/787_ACAP_Rev_Q.pdf",
+     "published": "2025-10",
+     "page": "Sec. 5.2.2 'Terminal Operations, Turntime Analysis - Turnaround Station: Model 787-9', p. 5-9 (PDF p. 94)",
+     "evidence": "published_planning_guidance",
+     "confidence": "medium",
+     "derivation": "mode = chart 'Board passengers' 20.0 min. Chart assumptions: 100% passenger and cargo exchange, 360 passengers, 2 classes, 1 door, deplane 40 pax/min, board 25 pax/min, 2 galley trucks, 16 containers aft, 20 forward, bulk is available time, 29,654 US gal fuel with 4-nozzle hydrant fueling at 50 psig, cabin service is available time. Activity times exclude equipment positioning. min/max = mode x (observed min/mean = 12.06/13.569 = 0.889) and x (observed max/mean = 15.51/13.569 = 1.143), from Szabo et al. (2022) 'Increasing the Efficiency of Aircraft Ground Handling - A Case Study', Aerospace 9(1):2, doi:10.3390/aerospace9010002, Table 9, operation A23 passenger boarding ('before' row, B737-800, N=78); the measured study mean is treated as comparable to the mode."
+    },
+    "PUSH": {
+     "min": 5.4,
+     "mode": 7.2,
+     "max": 12.6,
+     "source": "AeroFlow placeholder prior (aeroflow/sim/taskgraph.py)",
+     "url": null,
+     "published": null,
+     "page": null,
+     "evidence": "assumed",
+     "confidence": "low",
+     "derivation": "placeholder: narrow-body prior x 1.8 (CATEGORY_FACTOR in aeroflow/sim/taskgraph.py), an assumption"
+    }
+   }
+  }
+ },
+ "typecode_to_category": {
+  "B731": "b737",
+  "B732": "b737",
+  "B733": "b737",
+  "B734": "b737",
+  "B735": "b737",
+  "B736": "b737",
+  "B737": "b737",
+  "B738": "b737",
+  "B739": "b737",
+  "B37M": "b737",
+  "B38M": "b737",
+  "B39M": "b737",
+  "B3XM": "b737",
+  "A318": "a320",
+  "A319": "a320",
+  "A320": "a320",
+  "A321": "a320",
+  "A19N": "a320",
+  "A20N": "a320",
+  "A21N": "a320",
+  "E170": "regional",
+  "E75L": "regional",
+  "E75S": "regional",
+  "E175": "regional",
+  "E190": "regional",
+  "E195": "regional",
+  "E290": "regional",
+  "E295": "regional",
+  "CRJ2": "regional",
+  "CRJ7": "regional",
+  "CRJ9": "regional",
+  "CRJX": "regional",
+  "E135": "regional",
+  "E145": "regional",
+  "DH8D": "regional",
+  "AT72": "regional",
+  "AT76": "regional",
+  "B762": "wide",
+  "B763": "wide",
+  "B764": "wide",
+  "B772": "wide",
+  "B773": "wide",
+  "B77L": "wide",
+  "B77W": "wide",
+  "B778": "wide",
+  "B779": "wide",
+  "B788": "wide",
+  "B789": "wide",
+  "B78X": "wide",
+  "A332": "wide",
+  "A333": "wide",
+  "A338": "wide",
+  "A339": "wide",
+  "A343": "wide",
+  "A346": "wide",
+  "A359": "wide",
+  "A35K": "wide",
+  "A388": "wide",
+  "B744": "wide",
+  "B748": "wide",
+  "BCS1": "generic_narrow",
+  "BCS3": "generic_narrow"
+ }
+}
