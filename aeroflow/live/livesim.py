@@ -298,7 +298,9 @@ class LiveSim:
         self.pinned = set()
         self.default_id = self.set_config(DEFAULT_SIM)
         self.pinned.add(self.default_id)
-        for k in SCENARIOS:                                     # the three demonstrations, kept warm
+        if self.recorded:                                       # the real-day replay, built at startup
+            self.pinned.add(self.set_config(scenario_config("normal", "recorded")))
+        for k in SCENARIOS:                                    # the three demonstrations, kept warm
             self.pinned.add(self.set_config(scenario_config(k, "demo")))
         self.ml = load_or_train_estimator() if train else None
 
