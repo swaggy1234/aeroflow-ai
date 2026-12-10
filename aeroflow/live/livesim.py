@@ -200,6 +200,8 @@ def normalize_config(d: Optional[dict]) -> dict:
     c["demo_seed"] = _clamp(d.get("demo_seed"), 1, 999, D["demo_seed"])
     day = str(d.get("recorded_day") or "")
     c["recorded_day"] = day if re.match(r"^\d{4}-\d{2}-\d{2}$", day) else ""
+    if c["source"] == "live":
+        c["disruption"] = None          # live = what really landed; disruptions belong to the replays
     return c
 
 
@@ -647,6 +649,8 @@ class LiveSim:
                 "counters": {"admitted": len(sim.ac), "arrived": len(buffers), "departed": departed, "on_time": ontime,
                              "holding": len(queue), "waiting_tasks": waiting, "late_now": late_now,
                              "delay_so_far_min": round(delay_total),
+                             "delay_departed_min": round(sum(dep_delay)),
+                             "delay_on_ground_min": round(delay_total) - round(sum(dep_delay)),
                              "gate_wait_mean_min": mean(gate_wait), "active_turn_mean_min": mean(active),
                              "ready_margin_mean_min": mean(margin), "ready_count": len(margin),
                              "buffer_mean_min": mean(buffers), "dep_delay_mean_min": mean(dep_delay),
@@ -685,7 +689,7 @@ class LiveSim:
             start = now_epoch - c["window_h"] * 3600
             recent = [{"icao24": l["icao24"], "callsign": l.get("callsign"), "airline": l.get("airline", ""),
                        "t_utc": l["t_utc"], "eligible": l["eligible"], "eligibility": l["eligibility"],
-                       "admitted": (l["icao24"], l["t_utc"]) in adm_ids}
+                       "admitted": (l["icao24"], l["t_utc"]) in adm_ids, "on_ground_at_start": bool(l.get("on_ground_at_start"))}
                       for l in landings if l["t_utc"] >= start][-200:]
         out = {"ready": True, "t_min": t, "live_t_min": live_t, "t_range": list(t_range), "config_id": cid,
                "is_default": cid == self.default_id, "config": c, "default_config": DEFAULT_SIM,

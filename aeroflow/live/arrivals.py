@@ -207,9 +207,11 @@ class ArrivalRegister:
             ev["state"], ev["departed_utc"] = "departed", t_utc
             ev["observed_ground_min"] = round((t_utc - ev["landing_utc"]) / 60, 1)
 
-    def observe(self, aircraft: List[dict], now: float) -> None:
-        """Freshness, aircraft already on the ground when tracking began, and aircraft lost from the feed."""
+    def observe(self, aircraft: List[dict], now: float) -> List[dict]:
+        """Freshness, aircraft already on the ground when tracking began, and aircraft lost from the feed.
+        Returns the arrivals newly registered as already on the ground."""
         seen = {a["icao24"]: a for a in aircraft}
+        new = []
         for a in aircraft:
             ev = self.events.get(self.latest.get(a["icao24"], ""))
             if ev:
@@ -219,10 +221,13 @@ class ArrivalRegister:
                     ev["category"], ev["category_basis"] = category_for(a["typecode"], ev["callsign"], self.params)
             elif a.get("status") == "ground_airport" and not a.get("landed_utc"):
                 # on the ground when tracking began: landing time unknown, first sighting is an upper bound
-                self.on_landing(a["icao24"], a.get("callsign") or "", now, a.get("typecode"), kind="on_ground_at_start")
+                ev = self.on_landing(a["icao24"], a.get("callsign") or "", now, a.get("typecode"), kind="on_ground_at_start")
+                if ev:
+                    new.append(ev)
         for ev in self.events.values():
             if ev["state"] == "on_ground" and ev["icao24"] not in seen and now - ev["last_seen_utc"] > LOST_S:
                 ev["state"] = "lost"                      # transponder off at the gate, or left the feed
+        return new
 
     # ------------------------------------------------------------------ analysis
     def _sim(self, key: str, category: str) -> dict:

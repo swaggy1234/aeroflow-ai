@@ -177,9 +177,10 @@ class TestModesAndScenarios(unittest.TestCase):
         n, c = (LS.sustainable_rate(LS.scenario_config(k))["per_hour"] for k in ("normal", "congestion"))
         self.assertGreaterEqual(n, LS.TYPICAL_DEMAND)
         self.assertLess(c, LS.TYPICAL_DEMAND)
-        d = LS.scenario_config("disruption")
-        self.assertEqual(d["gates"], LS.scenario_config("normal")["gates"])
+        d = LS.scenario_config("disruption", "demo")
+        self.assertEqual(d["gates"], LS.scenario_config("normal", "demo")["gates"])
         self.assertIsNotNone(d["disruption"])
+        self.assertIsNone(LS.scenario_config("disruption", "live")["disruption"], "live shows only what really happened")
         self.assertEqual(LS.scenario_config("congestion", "demo")["gates"], LS.scenario_config("normal")["gates"],
                          "the demonstration keeps the normal terminal and raises the arrival rate")
 

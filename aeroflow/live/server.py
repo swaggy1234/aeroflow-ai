@@ -96,7 +96,11 @@ class LiveState:
                 except Exception:
                     traceback.print_exc()
         try:
-            self.arrivals.observe(self.tracker.aircraft(t_frame), t_frame)
+            for ev in self.arrivals.observe(self.tracker.aircraft(t_frame), t_frame):
+                # real aircraft already on the ground when tracking began: they enter the simulated
+                # terminal at their first sighting (their real landing time is unknown)
+                self.sim.add_landing({"icao24": ev["icao24"], "callsign": ev["callsign"], "t_utc": ev["landing_utc"],
+                                      "typecode": ev["typecode"], "on_ground_at_start": True})
         except Exception:
             traceback.print_exc()
 

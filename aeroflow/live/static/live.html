@@ -83,6 +83,10 @@ tbody tr{cursor:pointer}
 #playFill{height:100%;width:0;background:var(--sim,#ff8a5b)}
 .explain{border-left:3px solid var(--acc);background:#0d1d35;padding:7px 11px;font-size:12.5px;line-height:1.5;margin:6px 0}
 .explain p{margin:2px 0}
+.headline{display:flex;align-items:baseline;gap:10px;margin:2px 0 8px;font-size:14px}
+.headline .big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.headline .good{color:#3ecf8e} .headline .bad{color:#ff6b6b}
+.explain .cmp{margin:4px 0 6px}
 .cmp tr.grp td{color:var(--fg);font-weight:600;text-align:left;padding-top:8px;border-bottom:1px solid var(--line)}
 .cmp{border-collapse:collapse;font-size:12px;margin-top:4px;min-width:560px}
 .cmp th,.cmp td{padding:3px 10px;border-bottom:1px solid #16273f;text-align:right}
@@ -353,7 +357,7 @@ function markSeg(){
   document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('on', +b.dataset.speed === PLAY.speed));
   const cu = document.getElementById('scenCustom'); if(cu) cu.textContent = c.scenario === 'custom' ? ' custom settings' : '';
 }
-document.querySelectorAll('[data-src]').forEach(b => b.addEventListener('click', () => { const c = cfgNow()||{}; useScenario(c.scenario && c.scenario!=='custom' ? c.scenario : 'normal', b.dataset.src); }));
+document.querySelectorAll('[data-src]').forEach(b => b.addEventListener('click', () => { const c = cfgNow()||{}; if(b.dataset.src === 'live'){ stopPlay(); useScenario('normal', 'live'); return; } useScenario(c.scenario && c.scenario!=='custom' ? c.scenario : 'normal', b.dataset.src); }));
 document.querySelectorAll('[data-scen]').forEach(b => b.addEventListener('click', () => useScenario(b.dataset.scen)));
 document.querySelectorAll('[data-speed]').forEach(b => b.addEventListener('click', () => {
   const sp = +b.dataset.speed, c = cfgNow()||{};
@@ -429,7 +433,7 @@ function drawAdmit(){
   if(!demo) for(const a of S.aircraft.filter(a => a.status==='approach' && a.commercial).sort((a,b) => (a.eta_min??99)-(b.eta_min??99)))
     rows.push({icao:a.icao24, cs:a.callsign, al:a.airline, when:'approaching'+(a.eta_min!=null?` · ~${Math.round(a.eta_min)} min`:''), elig:true, status: aircraftTicked(a.icao24) ? 'enters when it lands' : 'left out'});
   for(const l of (sim.landings||[]).slice().reverse()) rows.push({icao:l.icao24, cs:l.callsign, al:l.airline, when: demo ? 'sim '+clk(minOf(l.t_utc)) : hm(l.t_utc), elig:l.eligible,
-    status: rec ? `real arrival · really on the ground ${l.real_ground_min} min (landing → takeoff, observed)` : demo ? 'synthetic demonstration aircraft' : (!l.eligible ? 'cannot enter: '+l.eligibility : (l.admitted ? 'in the simulation' : (aircraftTicked(l.icao24) && canTick ? 'enters at the next re-simulation' : 'left out')))});
+    status: rec ? `real arrival · really on the ground ${l.real_ground_min} min (landing → takeoff, observed)` : demo ? 'synthetic demonstration aircraft' : (!l.eligible ? 'cannot enter: '+l.eligibility : (l.admitted ? (l.on_ground_at_start ? 'in the simulation · already on the ground when tracking began (enters at first sighting)' : 'in the simulation') : (aircraftTicked(l.icao24) && canTick ? 'enters at the next re-simulation' : 'left out')))});
   tb.innerHTML = rows.length ? rows.map(r => `<tr><td>${r.elig && canTick ? `<input type="checkbox" data-icao="${escH(r.icao)}" ${aircraftTicked(r.icao)?'checked':''} aria-label="Include ${escH(r.cs)}">` : ''}</td><td class="mono">${escH(r.cs||r.icao)}</td><td>${escH(r.al||'')}</td><td class="mono">${escH(r.when)}</td><td class="${r.elig?'':'note'}">${escH(r.status)}</td></tr>`).join('')
     : '<tr><td colspan="5" class="empty">No landings in the simulated window yet.</td></tr>';
   tb.querySelectorAll('input[type=checkbox]').forEach(x => x.addEventListener('change', () => toggleAircraft(x.dataset.icao, x.checked)));
@@ -448,6 +452,11 @@ function drawPier(){
   if(!cfgFilled || !document.getElementById('cG')){ fillCfgForm(c); cfgFilled = true; }
   if(simCfg && L.is_default && !simPosting && simId !== L.config_id && JSON.stringify(simCfg) !== JSON.stringify(L.config)) postSim(simCfg);   // server restarted or forgot our settings
   markSeg();
+  { const show = demo ? '' : 'none';                     // live = only what really landed, at real time
+    document.querySelector('[aria-label="Operating scenario"]').style.display = show;
+    document.querySelector('[aria-label="Simulation speed"]').style.display = show;
+    document.getElementById('cDis').closest('.cfg-row').style.display = show;
+    if(!demo && PLAY.t != null) stopPlay(); }
   document.getElementById('cfgState').textContent = L.is_default ? '· default terminal' : '· your settings';
   // clocks
   const playing = PLAY.t != null && PLAY.sim;
@@ -474,7 +483,8 @@ function drawPier(){
   drawExplain(sim, F.counters, A && A.counters);
   drawCompare(sim, cnt);
   // ---- one drawing, two lanes on the same gates
-  const n = c.gates, nW = c.wide_gates, Lm = 92, R = 6, sw = Math.max(60, (Math.max(360, document.getElementById('pierWrap').clientWidth)-Lm-R)/n), W = Lm + R + sw*n;
+  const used = Math.max(-1, ...[F, A].filter(Boolean).flatMap(P => P.aircraft.map(x => x.gate)));
+  const n = Math.min(c.gates, Math.max(12, used + 3)), nW = Math.min(c.wide_gates, n), Lm = 92, R = 6, sw = Math.max(60, (Math.max(360, document.getElementById('pierWrap').clientWidth)-Lm-R)/n), W = Lm + R + sw*n;
   const hS = 118, rowH = 12, laneH = 18 + hS + 14 + RT.length*rowH + 14;
   const lanes = [['fcfs','Conventional (first come, first served)',F],['ai','AI-assisted (optimizer + ML predictions)',A]].filter(x => x[2]);
   const H = lanes.length*laneH + 8;
@@ -511,6 +521,7 @@ function drawPier(){
     if(li < lanes.length-1) add('line',{x1:0,x2:W,y1:y0+laneH-4,y2:y0+laneH-4,stroke:C.line,'stroke-dasharray':'3 3'});
   });
   box.append(svg);
+  if(n < c.gates) box.append(el('p',{class:'note'}, `Gates S${n+1}–S${c.gates} are empty right now and not drawn.`));
   drawActive(F, A);
 }
 function drawRecDay(sim){
@@ -539,31 +550,37 @@ function drawActive(F, A){
 }
 function drawExplain(sim, f, a){
   const box = document.getElementById('explain'); if(!f) return;
-  const P = []; const r1 = v => Math.round(v*10)/10;
   if(!f.arrived){ box.innerHTML = '<p>No aircraft has reached the simulated terminal yet.</p>'; return; }
-  const U = f.utilisation || {}, top = Object.entries(U).filter(x => x[1]!=null).sort((x,y) => y[1]-x[1])[0];
-  if(f.holding > 0 && a && a.holding > 0) P.push(`<b>Gates are a bottleneck.</b> ${f.holding} aircraft are waiting for a gate under conventional scheduling and ${a.holding} under AI-assisted. Both methods hand out gates first come, first served, so crew scheduling can only shorten this a little, by freeing gates sooner.`);
-  else if(top && top[1] > 0.8) P.push(`<b>${RES_LABEL[top[0]]||top[0]} are the busiest resource</b> (${Math.round(100*top[1])}% of their available time spent driving or working). This is where dispatch decisions matter most.`);
-  else P.push('The terminal has spare gates and crews right now, so neither method has much to fix.');
-  if(sim.config.source === 'recorded' && f.real_compared){
-    const miss = f.real_compared - f.out_by_real_time;
-    P.push(`<b>Against what really happened:</b> ${f.real_compared} of these real aircraft had taken off by now. Simulated conventional crews had ${f.out_by_real_time} of them ready by the time they really left${a ? `, AI-assisted crews ${a.out_by_real_time}` : ''}. The ${miss} misses are mostly quick real turns: the simulated task times are slower than these crews really were, so the simulation is on the pessimistic side. This compares two simulated methods on real arrivals; it does not show that AI would have beaten the real crews.`);
-  }
-  if(sim.disruptions && sim.disruptions.length){ const d = sim.disruptions[0]; P.push(`<b>Disruption:</b> ${sim.disruptions.map(x => x.count+' '+x.rtype).join(', ')} out of service from ${clk(d.start)} to ${clk(d.end)} (simulation clock)${sim.t_min < d.start ? ', not started yet' : (sim.t_min > d.end ? ', now over' : ', in progress')}.`); }
-  if(a){
-    const dd = f.delay_so_far_min - a.delay_so_far_min, rel = f.delay_so_far_min ? dd / f.delay_so_far_min : 0;
-    if(Math.abs(dd) < 5 || Math.abs(rel) < 0.03) P.push(`<b>Departure delay is about the same</b> under both methods (${f.delay_so_far_min} vs ${a.delay_so_far_min} delay minutes so far, including aircraft still on the ground). That is the expected result when the terminal is not under pressure.`);
-    else if(dd > 0) P.push(`<b>AI-assisted scheduling has ${dd} fewer delay minutes so far</b> (${a.delay_so_far_min} vs ${f.delay_so_far_min}, ${Math.round(100*rel)}% less), on the same arrivals and the same random task times.`);
-    else P.push(`<b>AI-assisted scheduling has ${-dd} more delay minutes so far</b> (${a.delay_so_far_min} vs ${f.delay_so_far_min}). The optimizer works from predictions, and they are sometimes wrong; this is reported as it happens.`);
-    if(f.ready_margin_mean_min != null && a.ready_margin_mean_min != null){
-      const dm = r1(a.ready_margin_mean_min - f.ready_margin_mean_min);
-      P.push(Math.abs(dm) < 1 ? 'Aircraft are ready at about the same time under both methods.'
-        : `Aircraft are ready on average <b>${Math.abs(dm)} min ${dm>0?'earlier':'later'}</b> with AI-assisted scheduling (readiness margin ${a.ready_margin_mean_min} vs ${f.ready_margin_mean_min} min before the scheduled departure). Earlier readiness is spare buffer for late passengers or problems; it is <b>not counted as money saved</b>, because the cost model only prices departure delay.`);
-    }
-    if(a.resource_wait_mean_min != null && f.resource_wait_mean_min != null && a.resource_wait_mean_min > f.resource_wait_mean_min + 0.5)
-      P.push(`Tasks wait slightly longer for a crew under AI-assisted scheduling (${a.resource_wait_mean_min} vs ${f.resource_wait_mean_min} min): it sometimes holds a crew for a more urgent aircraft instead of taking the next task in line.`);
-  }
-  box.innerHTML = P.map(x => `<p>${x}</p>`).join('');
+  if(!a){ box.innerHTML = ''; return; }
+  const saved = f.delay_so_far_min - a.delay_so_far_min, pctv = f.delay_so_far_min ? Math.round(100*saved/f.delay_so_far_min) : 0;
+  const head = saved > 0 ? `<b class="big good">${saved} min</b><span>of delay saved by AI-assisted scheduling so far${pctv ? ` (${pctv}% less)` : ''}</span>`
+    : saved < 0 ? `<b class="big bad">${-saved} min</b><span>more delay with AI-assisted scheduling so far</span>`
+    : `<b class="big">0 min</b><span>difference in delay so far: both methods are equal</span>`;
+  const row = (lab, fv, av, unit, lowBetter) => {
+    let d = '—', cls = '';
+    if(fv != null && av != null){ const x = Math.round((fv - av)*10)/10;     // positive = AI lower
+      if(x === 0) d = 'same';
+      else { const better = lowBetter ? x > 0 : x < 0; cls = better ? 'better' : 'worse';
+        d = `${Math.abs(x)}${unit} ${x > 0 ? 'less' : 'more'} with AI · ${better ? 'better' : 'worse'}`; } }
+    return `<tr><td>${lab}</td><td>${fv ?? '—'}${fv!=null?unit:''}</td><td>${av ?? '—'}${av!=null?unit:''}</td><td class="${cls}">${d}</td></tr>`;
+  };
+  let t = `<table class="cmp"><thead><tr><th>Where the minutes come from</th><th>Conventional</th><th>AI-assisted</th><th>AI vs conventional</th></tr></thead><tbody>`;
+  t += row('<b>Total delay minutes</b>', f.delay_so_far_min, a.delay_so_far_min, ' min', true);
+  t += row('&nbsp;&nbsp;from aircraft that already left late', f.delay_departed_min, a.delay_departed_min, ' min', true);
+  t += row('&nbsp;&nbsp;from aircraft still at the gate past their departure time', f.delay_on_ground_min, a.delay_on_ground_min, ' min', true);
+  t += row('Aircraft departed', f.departed, a.departed, '', null);
+  t += row('&nbsp;&nbsp;of which on time (under 15 min late)', f.on_time, a.on_time, '', false);
+  t += row('Average delay per departed aircraft', f.dep_delay_mean_min, a.dep_delay_mean_min, ' min', true);
+  if(sim.config.source === 'recorded' && f.real_compared)
+    t += row(`Ready by the time it <i>really</i> left (of ${f.real_compared} real departures so far)`, f.out_by_real_time, a.out_by_real_time, '', false);
+  t += '</tbody></table>';
+  const notes = [];
+  if(sim.disruptions && sim.disruptions.length){ const d = sim.disruptions[0], st = sim.t_min < d.start ? 'starts' : (sim.t_min > d.end ? 'ended' : 'ACTIVE NOW');
+    notes.push(`<b>Disruption ${st}:</b> ${sim.disruptions.map(x => x.count+' '+(RES_LABEL[x.rtype]||x.rtype).toLowerCase()).join(', ')} out of service ${clk(d.start)}–${clk(d.end)} (simulation clock).`); }
+  if(f.ready_margin_mean_min != null && a.ready_margin_mean_min != null){ const dm = Math.round((a.ready_margin_mean_min - f.ready_margin_mean_min)*10)/10;
+    if(dm) notes.push(`Aircraft are ready ${Math.abs(dm)} min ${dm>0?'earlier':'later'} on average with AI (extra buffer only, not counted as minutes saved).`); }
+  if(sim.config.source === 'recorded') notes.push('Real arrivals and real departure times; both crews are simulated, so this does not show AI beating the real crews.');
+  box.innerHTML = `<div class="headline">${head}</div>${t}` + (notes.length ? `<p class="note">${notes.join(' ')}</p>` : '');
 }
 function drawCompare(sim, cnt){
   const f = sim.policies.fcfs && sim.policies.fcfs.counters, a = sim.policies.ai && sim.policies.ai.counters;
@@ -585,15 +602,15 @@ function drawCompare(sim, cnt){
       ['Median landing → takeoff, REAL (observed)', c => c.real_ground_median_min, null, ' min'],
       ['Median landing → takeoff, simulated (incl. assumed 6 min taxi-in, 15 min taxi-out)', c => c.sim_ground_median_min, true, ' min']]]);
   const fmtV = (v,u) => v==null ? '—' : v + u;
-  let h = `<table class="cmp"><thead><tr><th>Same arrivals, same random task times</th><th>Conventional</th><th>AI-assisted</th><th>Difference (AI − conventional)</th></tr></thead><tbody>`;
+  let h = `<table class="cmp"><thead><tr><th>Same arrivals, same random task times</th><th>Conventional</th><th>AI-assisted</th><th>AI vs conventional</th></tr></thead><tbody>`;
   for(const [g, rows] of G){
     h += `<tr class="grp"><td colspan="4">${g}</td></tr>`;
     for(const [lab, fn, lowBetter, u] of rows){
       const fv = fn(f), av = a ? fn(a) : null; let d = '', cls = '';
       if(a && fv!=null && av!=null){
         const diff = Math.round((av - fv)*10)/10;
-        d = diff === 0 ? 'same' : (diff>0?'+':'') + diff + u;
-        if(lowBetter !== null && diff !== 0) cls = (lowBetter ? diff < 0 : diff > 0) ? 'better' : 'worse';
+        d = diff === 0 ? 'same' : `${Math.abs(diff)}${u} ${diff > 0 ? 'more' : 'less'} with AI`;
+        if(lowBetter !== null && diff !== 0){ const good = lowBetter ? diff < 0 : diff > 0; cls = good ? 'better' : 'worse'; d += good ? ' · better' : ' · worse'; }
       }
       h += `<tr><td>${lab}</td><td>${fmtV(fv,u)}</td><td>${fmtV(av,u)}</td><td class="${cls}">${d}</td></tr>`;
     }
@@ -601,7 +618,7 @@ function drawCompare(sim, cnt){
   h += '</tbody></table>';
   const ut = Object.keys(RES_LABEL).map(k => `${k} ${pct((f.utilisation||{})[k]) ?? '—'}% / ${a ? (pct((a.utilisation||{})[k]) ?? '—') : '—'}%`).join(' · ');
   const wrap = el('div'); wrap.innerHTML = h; cnt.append(wrap);
-  cnt.append(el('p',{class:'note'}, `Utilisation (conventional / AI-assisted), share of available time driving or working: ${ut}. Green = better for AI-assisted on that line, red = worse; lines without a judgement are context. Measured over aircraft that have arrived by the simulation clock, so the table is meaningful before anyone departs. * Scheduled departures are assumed (no airline schedule is connected) and fixed when the aircraft arrives: time waiting for a gate is not added to the schedule, so it counts as delay. All values SIMULATED.`));
+  cnt.append(el('p',{class:'note'}, `Utilisation (conventional / AI-assisted), share of available time driving or working: ${ut}. Green = AI-assisted did better on that line, red = worse, grey = context only. Measured over aircraft that have arrived by the simulation clock, so the table is meaningful before anyone departs. * Scheduled departures are assumed (no airline schedule is connected) and fixed when the aircraft arrives: time waiting for a gate is not added to the schedule, so it counts as delay. All values SIMULATED.`));
 }
 
 function drawStatus(){
