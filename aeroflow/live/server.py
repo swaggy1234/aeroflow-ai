@@ -19,6 +19,9 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+# The model is used from worker threads; multi-threaded OpenMP (scikit-learn) can deadlock there on macOS.
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+
 from .config import LiveConfig
 from .feeds import DemoFeed, LiveFeed, ReplayFeed
 from .livesim import SCENARIOS, LiveSim, normalize_config, scenario_config
