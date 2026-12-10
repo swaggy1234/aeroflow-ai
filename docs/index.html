@@ -192,7 +192,6 @@ tbody tr{cursor:pointer}
     <div class="playbar"><div id="playFill"></div></div>
     <p class="note" id="scenNote"></p>
     <div id="explain" class="explain"></div>
-    <div id="counters"></div>
     <div id="pierWrap"><div id="pier"></div></div>
     <div class="legend" style="margin-top:6px">
       <span><span class="sw" style="background:#f2b84b"></span>Task waiting for a crew</span>
@@ -202,7 +201,8 @@ tbody tr{cursor:pointer}
       <span>Aircraft: <b style="color:#3ecf8e">green</b> ready to push · <b style="color:#ff6b6b">red</b> past its scheduled departure</span>
       <span>Chips: deplane, unload bags, inspect / fuel, clean, cater / load bags, board, push</span>
     </div>
-    <details class="simcfg" id="activeBox" open><summary>Aircraft at the gates now <span class="note">progress and projected times, both methods</span></summary>
+    <details class="simcfg" id="cmpBox"><summary>Full comparison table <span class="note">gates, turnaround, schedule, departures, crews</span></summary><div id="counters"></div></details>
+    <details class="simcfg" id="activeBox"><summary>Aircraft at the gates now <span class="note">progress and projected times, both methods</span></summary>
       <div class="scroll" style="max-height:300px"><table id="activeT" class="cmp"></table></div>
       <p class="note">Projected times are the simulation's own outcome for that aircraft (SIMULATED), shown so the comparison is useful before anyone departs.</p>
     </details>
