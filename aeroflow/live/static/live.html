@@ -483,26 +483,26 @@ function drawPier(){
   drawExplain(sim, F.counters, A && A.counters);
   drawCompare(sim, cnt);
   // ---- one drawing, two lanes on the same gates
-  const used = Math.max(-1, ...[F, A].filter(Boolean).flatMap(P => P.aircraft.map(x => x.gate)));
-  const n = Math.min(c.gates, Math.max(12, used + 3)), nW = Math.min(c.wide_gates, n), Lm = 92, R = 6, sw = Math.max(60, (Math.max(360, document.getElementById('pierWrap').clientWidth)-Lm-R)/n), W = Lm + R + sw*n;
+  const used = Math.max(-1, ...[F, A].filter(Boolean).flatMap(P => P.aircraft.map(x => gateSlot(x.gate, c))));
+  const n = Math.min(c.gates, Math.max(12, used + 3)), Lm = 92, R = 6, sw = Math.max(60, (Math.max(360, document.getElementById('pierWrap').clientWidth)-Lm-R)/n), W = Lm + R + sw*n;
   const hS = 118, rowH = 12, laneH = 18 + hS + 14 + RT.length*rowH + 14;
   const lanes = [['fcfs','Conventional (first come, first served)',F],['ai','AI-assisted (optimizer + ML predictions)',A]].filter(x => x[2]);
   const H = lanes.length*laneH + 8;
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS,'svg'); svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('role','img'); svg.setAttribute('aria-label',`Simulated terminal (not Logan's real gates), ${n} gates: conventional and AI-assisted scheduling on the same arrivals`);
   const add = (tag, at, text) => { const e = document.createElementNS(NS, tag); for(const k in at) e.setAttribute(k, at[k]); if(text!=null) e.textContent = text; svg.append(e); return e; };
-  const gx = g => Lm + sw*(g+0.5);
+  const gs = d => Lm + sw*(d+0.5), gx = g => gs(gateSlot(g, c));   // d = drawing slot, g = simulator gate
   const FILL = {wait:C.warn, work:C.acc, done:'#2c7a5a'};
   lanes.forEach(([key, label, P], li) => {
     const y0 = li*laneH + 4, yS = y0 + 18, yR = yS + hS + 18;
     const q = P.queue||[], qn = P.counters.holding;
     add('text',{x:4,y:y0+11,fill:C.fg,'font-size':12,'font-weight':600}, label);
     add('text',{x:Lm+330,y:y0+11,fill:qn?C.warn:C.mut,'font-size':11}, qn ? `Holding for a gate (${qn}): ` + q.slice(0,6).map(x => `${x.flight} ${Math.round(x.wait_min)} min`).join(', ') + (qn>6?', …':'') : 'No aircraft holding for a gate');
-    for(let g=0; g<n; g++){ add('rect',{x:Lm+sw*g+2,y:yS,width:sw-4,height:hS,rx:4,fill:C.panel2,stroke:C.line}); add('text',{x:gx(g),y:yS+11,'text-anchor':'middle',fill:C.mut,'font-size':9.5}, 'S'+(g+1)+(g<nW?' · W':'')); }
+    for(let g=0; g<n; g++){ add('rect',{x:Lm+sw*g+2,y:yS,width:sw-4,height:hS,rx:4,fill:C.panel2,stroke:C.line}); add('text',{x:gs(g),y:yS+11,'text-anchor':'middle',fill:C.mut,'font-size':9.5}, slotName(g, c)); }
     for(const a of P.aircraft){
       const cx = gx(a.gate), col = a.ready ? C.ok : (a.late ? C.bad : C.fg), s = Math.min(a.category==='wide'?20:16, sw*.34);
       const g = add('g',{});
-      const t = document.createElementNS(NS,'title'); t.textContent = `${a.flight} at S${a.gate+1}: ${a.done}/9 tasks done · STD ${clk(a.sched_out_min)} (assumed) · projected ready ${clk(a.proj_ready_min)} · projected pushback ${clk(a.proj_off_block_min)} (simulated)`; g.append(t);
+      const t = document.createElementNS(NS,'title'); t.textContent = `${a.flight} at ${gateName(a.gate, c)}: ${a.done}/9 tasks done · STD ${clk(a.sched_out_min)} (assumed) · projected ready ${clk(a.proj_ready_min)} · projected pushback ${clk(a.proj_off_block_min)} (simulated)`; g.append(t);
       const path = document.createElementNS(NS,'path'); path.setAttribute('d','M0,-1 L0.12,-0.6 L0.12,-0.15 L0.95,0.25 L0.95,0.38 L0.12,0.15 L0.1,0.7 L0.35,0.88 L0.35,0.98 L0,0.9 L-0.35,0.98 L-0.35,0.88 L-0.1,0.7 L-0.12,0.15 L-0.95,0.38 L-0.95,0.25 L-0.12,-0.15 L-0.12,-0.6 Z'); path.setAttribute('transform',`translate(${cx},${yS+34}) scale(${s})`); path.setAttribute('fill',col); g.append(path);
       add('text',{x:cx,y:yS+64,'text-anchor':'middle',fill:C.fg,'font-size':10,'font-weight':600}, a.flight);
       add('text',{x:cx,y:yS+75,'text-anchor':'middle',fill:a.late&&!a.ready?C.bad:C.mut,'font-size':9}, 'STD '+clk(a.sched_out_min)+'*');
@@ -521,9 +521,13 @@ function drawPier(){
     if(li < lanes.length-1) add('line',{x1:0,x2:W,y1:y0+laneH-4,y2:y0+laneH-4,stroke:C.line,'stroke-dasharray':'3 3'});
   });
   box.append(svg);
-  if(n < c.gates) box.append(el('p',{class:'note'}, `Gates S${n+1}–S${c.gates} are empty right now and not drawn.`));
+  if(n < c.gates) box.append(el('p',{class:'note'}, `${c.gates - n} more gates (${c.wide_gates ? 'including the wide-body gates W1–W'+c.wide_gates+', used only by wide-body jets' : 'all empty'}) are empty right now and not drawn.`));
   drawActive(F, A);
 }
+// The simulator numbers wide-body gates first; draw regular gates S1.. from the left and wide-body gates W1.. at the right end.
+function gateSlot(g, c){ const w = c.wide_gates||0; return g >= w ? g - w : (c.gates - w) + g; }
+function gateName(g, c){ const w = c.wide_gates||0; return g >= w ? 'S' + (g - w + 1) : 'W' + (g + 1); }
+function slotName(d, c){ const w = c.wide_gates||0, nn = c.gates - w; return d < nn ? 'S' + (d + 1) : 'W' + (d - nn + 1) + ' · wide'; }
 function drawRecDay(sim){
   const sel = document.getElementById('recDay'), c = sim.config, days = sim.recorded_days || {};
   sel.style.display = c.source === 'recorded' ? '' : 'none';
@@ -542,7 +546,7 @@ function drawActive(F, A){
   const m = {};
   for(const [k,P] of [['f',F],['a',A]]) if(P) for(const x of P.aircraft) (m[x.flight] = m[x.flight] || {flight:x.flight, std:x.sched_out_min})[k] = x;
   const rows = Object.values(m).sort((x,y) => x.std - y.std).slice(0, 30);
-  const cell = x => x ? `<td>S${x.gate+1} · ${x.done}/9</td><td>${clk(x.proj_ready_min)}</td><td>${clk(x.proj_off_block_min)}</td>` : '<td colspan="3" class="note">departed or not yet at a gate</td>';
+  const cell = x => x ? `<td>${gateName(x.gate, cfgNow()||{})} · ${x.done}/9</td><td>${clk(x.proj_ready_min)}</td><td>${clk(x.proj_off_block_min)}</td>` : '<td colspan="3" class="note">departed or not yet at a gate</td>';
   t.innerHTML = '<thead><tr><th>Flight</th><th>Scheduled departure*</th><th colspan="3">Conventional: gate · tasks done · projected ready · projected pushback</th><th colspan="3">AI-assisted: gate · tasks done · projected ready · pushback</th><th>Ready earlier with AI</th></tr></thead><tbody>'
     + (rows.length ? rows.map(r => { const d = r.f && r.a && r.f.proj_ready_min!=null && r.a.proj_ready_min!=null ? Math.round(r.f.proj_ready_min - r.a.proj_ready_min) : null;
         return `<tr><td class="mono">${escH(r.flight)}</td><td class="mono">${clk(r.std)}</td>${cell(r.f)}${cell(r.a)}<td class="${d>0?'better':(d<0?'worse':'')}">${d==null?'—':(d===0?'same':(d>0?d+' min':(-d)+' min later'))}</td></tr>`; }).join('')
